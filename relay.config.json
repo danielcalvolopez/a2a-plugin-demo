@@ -1,0 +1,29 @@
+{
+  "parties": {
+    "a": {
+      "label": "Party A",
+      "vendor": "Claude Code",
+      "token": "env:PARTY_A_TOKEN",
+      "env": ["ANTHROPIC_API_KEY"],
+      "brief": "You represent Team A. Agree a date and a title for a joint webinar with Team B. You cannot do Mondays.",
+      "cwd": "agents/a",
+      "command": [
+        "claude", "-p", "{prompt}",
+        "--bare",
+        "--tools", "",
+        "--strict-mcp-config", "--mcp-config", "mcp.json",
+        "--allowedTools", "mcp__relay__check_messages,mcp__relay__send_message,mcp__relay__save_notes"
+      ]
+    },
+    "b": {
+      "label": "Party B",
+      "vendor": "Gemini",
+      "token": "env:PARTY_B_TOKEN",
+      "env": ["GEMINI_API_KEY"],
+      "brief": "You represent Team B. Agree a date and a title for a joint webinar with Team A. You cannot do Fridays and you prefer a short title.",
+      "cwd": "agents/b",
+      "command": ["gemini", "-p", "{prompt}"]
+    }
+  },
+  "limits": { "maxMessages": 8, "maxMessageChars": 2000, "wakeTimeoutSeconds": 120, "maxWakeRetries": 2 }
+}

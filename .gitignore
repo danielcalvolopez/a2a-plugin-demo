@@ -1,0 +1,6 @@
+.env
+*.db*
+agents/a/mcp.json
+agents/b/.gemini/settings.json
+node_modules
+.superpowers/

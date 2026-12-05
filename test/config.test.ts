@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { loadConfig } from '../src/config.ts'
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-config-'))
+const file = path.join(dir, 'relay.config.json')
+
+const party = (n: string, command: string[]) => ({
+  label: `Party ${n}`,
+  vendor: 'Test',
+  token: `env:PARTY_${n}_TOKEN`,
+  env: [],
+  brief: 'brief',
+  cwd: `agents/${n.toLowerCase()}`,
+  command,
+})
+
+const write = (command: string[]) =>
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      parties: { a: party('A', command), b: party('B', command) },
+      limits: { maxMessages: 8, maxMessageChars: 2000, wakeTimeoutSeconds: 120, maxWakeRetries: 2 },
+    }),
+  )
+
+write(['agent', '-p', '{prompt}'])
+
+test('resolves env: tokens, tokenVar, absolute cwd, defaults', () => {
+  const c = loadConfig(file, { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' })
+  assert.equal(c.parties.a.token, 'ta')
+  assert.equal(c.parties.a.tokenVar, 'PARTY_A_TOKEN')
+  assert.equal(c.parties.b.cwd, path.join(dir, 'agents/b'))
+  assert.equal(c.port, 4317)
+  assert.equal(c.dbPath, path.join(dir, 'relay.db'))
+  assert.equal(c.limits.maxMessages, 8)
+})
+
+test('throws on missing token env var', () =>
+  assert.throws(() => loadConfig(file, { PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' }), /PARTY_A_TOKEN/))
+
+test('throws on missing ADMIN_TOKEN', () =>
+  assert.throws(() => loadConfig(file, { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb' }), /ADMIN_TOKEN/))
+
+test('throws when both parties share a token', () =>
+  assert.throws(() => loadConfig(file, { PARTY_A_TOKEN: 'x', PARTY_B_TOKEN: 'x', ADMIN_TOKEN: 'adm' }), /distinct/))
+
+test('throws when a command has no {prompt}', () => {
+  write(['agent', '-p', 'hello'])
+  assert.throws(() => loadConfig(file, { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' }), /\{prompt\}/)
+})
