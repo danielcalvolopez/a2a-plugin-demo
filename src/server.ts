@@ -21,6 +21,7 @@ export async function startServer(config: Config): Promise<App> {
   const store = new Store(config.dbPath)
   const relay = new Relay(config, store)
   const waker = new Waker(config, store, relay)
+  relay.onMessage = () => waker.messageStored()
 
   const server = http.createServer(async (req, res) => {
     try {

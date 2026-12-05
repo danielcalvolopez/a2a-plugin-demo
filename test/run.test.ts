@@ -21,6 +21,7 @@ const finished = (a: App, p: 'a' | 'b' = 'a') => waitFor(() => a.store.latestRun
 
 test('agentEnv: own token, PATH, HOME, listed vars only', () => {
   const cfg = fakeConfig('silent', 'silent')
+  cfg.parties.a.env.push('ADMIN_TOKEN', 'PARTY_B_TOKEN')
   const e = agentEnv(cfg.parties.a, { PATH: 'p', HOME: 'h', PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm', FAKE_VENDOR_KEY: 'k', OTHER: 'x' })
   assert.deepEqual(Object.keys(e).sort(), ['FAKE_VENDOR_KEY', 'HOME', 'PARTY_A_TOKEN', 'PATH'])
   assert.equal(e.PARTY_A_TOKEN, 'ta')

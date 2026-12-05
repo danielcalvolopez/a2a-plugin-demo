@@ -2,6 +2,7 @@ import { startServer } from '../src/server.ts'
 import { call, connect, testConfig } from '../test/helpers.ts'
 
 const app = await startServer(testConfig({ limits: { maxMessageChars: 2000 } }))
+app.waker.pause()
 const a = await connect(`${app.url}/mcp/ta`, 'play-a')
 const b = await connect(`${app.url}/mcp/tb`, 'play-b')
 
