@@ -10,6 +10,7 @@
     --accent: #1d4ed8; --warn-bg: #fef3c7; --warn-text: #7c2d12;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--border); }
   h1 { font-size: 1.4rem; margin: 0 auto 0 0; }
@@ -85,7 +86,7 @@ function buildColumn(id, container) {
     notes: el('p', { className: 'text' }),
     noRun: el('p', { className: 'empty' }, 'No run yet'),
     status: el('span'),
-    kill: el('button', { type: 'button', className: 'danger' }, 'Kill run'),
+    kill: el('button', { type: 'button', className: 'danger', hidden: true }, 'Kill run'),
     out: el('pre', { tabIndex: 0 }),
   }
   col.kill.onclick = () => post('/kill/' + id)
@@ -114,10 +115,10 @@ function renderParty(id, p, container) {
   col.noRun.hidden = !!p.run
   col.meta.hidden = !p.run
   col.out.hidden = !p.run
+  col.kill.hidden = !p.run || !p.running
   if (!p.run) return
 
   setText(col.status, `Run ${p.run.id} (${p.run.trigger}), ` + (p.running ? `running, pid ${p.run.pid ?? '?'}` : `finished, exit ${p.run.exit_code ?? '?'}`))
-  col.kill.hidden = !p.running
   col.out.setAttribute('aria-label', p.label + ' run output')
 
   const text = p.run.output || '(no output yet)'

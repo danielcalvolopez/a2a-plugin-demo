@@ -96,3 +96,9 @@ test('hostile text is returned verbatim and panel.html builds DOM safely', async
   assert.equal(state.messages[0].client_name, 'x<b>')
   assert.doesNotMatch(readFileSync('public/panel.html', 'utf8'), /setAttribute\(\s*['"](href|style|on)/i)
 })
+
+test('panel.html keeps the [hidden] attribute effective and Kill run hidden when idle', () => {
+  const html = readFileSync('public/panel.html', 'utf8')
+  assert.match(html, /\[hidden\]\s*\{\s*display:\s*none\s*!important/)
+  assert.match(html, /col\.kill\.hidden = !p\.run \|\| !p\.running\n\s*if \(!p\.run\) return/)
+})
