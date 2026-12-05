@@ -1,3 +1,6 @@
+import type { Relay } from './relay.ts'
+import type { Store } from './store.ts'
+
 export type PartyId = 'a' | 'b'
 
 export type EventType =
@@ -74,4 +77,11 @@ export interface ThreadView {
   your_turn: boolean
   closed: boolean
   last_message_id: number | null
+}
+
+export interface App {
+  url: string
+  store: Store
+  relay: Relay
+  close(): Promise<void>
 }

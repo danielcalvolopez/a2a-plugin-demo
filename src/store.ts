@@ -117,6 +117,10 @@ export class Store {
     return (row as unknown as Run | undefined) ?? null
   }
 
+  close(): void {
+    this.db.close()
+  }
+
   clear(): void {
     this.db.exec('DELETE FROM messages; DELETE FROM notes; DELETE FROM events; DELETE FROM runs;')
   }
