@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import type { Config, Limits } from '../src/types.ts'
+import type { App, Config, Limits } from '../src/types.ts'
 
 type Overrides = Partial<Omit<Config, 'limits'>> & { limits?: Partial<Limits> }
 
@@ -47,5 +47,25 @@ export async function waitFor(fn: () => boolean, ms = 5000): Promise<void> {
   while (!fn()) {
     if (Date.now() > end) throw new Error('waitFor timed out')
     await new Promise((r) => setTimeout(r, 20))
+  }
+}
+
+const FAKE_AGENT = path.resolve(import.meta.dirname, '../scripts/fake-agent.ts')
+
+export function fakeConfig(modeA: string, modeB: string, limits: Partial<Limits> = {}): Config {
+  const config = testConfig({ limits })
+  for (const [id, mode] of [['a', modeA], ['b', modeB]] as const) {
+    const p = config.parties[id]
+    p.cwd = fs.mkdtempSync(path.join(os.tmpdir(), `relay-agent-${id}-`))
+    p.env = ['FAKE_VENDOR_KEY']
+    p.command = [process.execPath, FAKE_AGENT, mode, '{prompt}']
+  }
+  return config
+}
+
+export function writeMcpJson(app: App): void {
+  for (const p of Object.values(app.waker.config.parties)) {
+    const mcp = { mcpServers: { relay: { type: 'http', url: `${app.url}/mcp/${p.token}` } } }
+    fs.writeFileSync(path.join(p.cwd, 'mcp.json'), JSON.stringify(mcp))
   }
 }

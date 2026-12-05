@@ -1,5 +1,6 @@
 import type { Relay } from './relay.ts'
 import type { Store } from './store.ts'
+import type { Waker } from './waker.ts'
 
 export type PartyId = 'a' | 'b'
 
@@ -83,5 +84,6 @@ export interface App {
   url: string
   store: Store
   relay: Relay
+  waker: Waker
   close(): Promise<void>
 }

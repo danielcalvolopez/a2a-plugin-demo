@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { handleMcp } from './mcp.ts'
 import { Relay } from './relay.ts'
 import { Store } from './store.ts'
+import { Waker } from './waker.ts'
 import type { App, Config } from './types.ts'
 
 const send = (res: ServerResponse, status: number, text = '') => {
@@ -19,6 +20,7 @@ async function readBody(req: IncomingMessage): Promise<string> {
 export async function startServer(config: Config): Promise<App> {
   const store = new Store(config.dbPath)
   const relay = new Relay(config, store)
+  const waker = new Waker(config, store, relay)
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -47,7 +49,9 @@ export async function startServer(config: Config): Promise<App> {
     url: `http://127.0.0.1:${port}`,
     store,
     relay,
+    waker,
     close: async () => {
+      await waker.killAll()
       await new Promise<void>((resolve) => {
         server.close(() => resolve())
         server.closeAllConnections()
