@@ -82,3 +82,17 @@ test('pause/resume/reset/kill endpoints act on waker', async () => {
 test('panel.html never uses innerHTML/outerHTML/insertAdjacentHTML', () => {
   assert.doesNotMatch(readFileSync('public/panel.html', 'utf8'), /innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
 })
+
+test('hostile text is returned verbatim and panel.html builds DOM safely', async () => {
+  app = await startServer(testConfig())
+  const evil = '<script>alert(1)</script><img src=x onerror=alert(2)>'
+  app.store.setNotes('a', evil)
+  const view = app.relay.checkMessages('a')
+  app.relay.clientNames.set('a', 'x<b>')
+  app.relay.sendMessage('a', { text: evil, last_seen_id: view.last_message_id })
+  const state: any = await (await fetch(`${app.url}/api/adm/state`)).json()
+  assert.equal(state.parties.a.notes, evil)
+  assert.equal(state.messages[0].text, evil)
+  assert.equal(state.messages[0].client_name, 'x<b>')
+  assert.doesNotMatch(readFileSync('public/panel.html', 'utf8'), /setAttribute\(\s*['"](href|style|on)/i)
+})

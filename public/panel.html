@@ -75,38 +75,57 @@ $('reset').onclick = () => {
   if (confirm('Reset the conversation, notes and runs?')) post('/reset')
 }
 
-function renderParty(id, p, container) {
-  const prev = container.querySelector('pre')
-  const wasAtBottom = prev ? prev.scrollHeight - prev.scrollTop - prev.clientHeight < 8 : true
-  const prevTop = prev ? prev.scrollTop : 0
+const columns = {}
 
-  const kids = [
-    el('h2', { id: 'h-' + id }, p.label),
-    el('p', { className: 'vendor' }, p.vendor),
-    el('h3', {}, 'Brief'),
-    el('p', { className: 'text' }, p.brief),
-    el('h3', {}, 'Notes'),
-    p.notes ? el('p', { className: 'text' }, p.notes) : el('p', { className: 'empty' }, 'No notes yet'),
-    el('h3', {}, 'Run output'),
-  ]
-  if (p.run) {
-    const meta = el('div', { className: 'run-meta' })
-    meta.append(el('span', {}, `Run ${p.run.id} (${p.run.trigger}), ` + (p.running ? `running, pid ${p.run.pid ?? '?'}` : `finished, exit ${p.run.exit_code ?? '?'}`)))
-    if (p.running) {
-      const kill = el('button', { type: 'button', className: 'danger' }, 'Kill run')
-      kill.onclick = () => post('/kill/' + id)
-      meta.append(kill)
-    }
-    const out = el('pre', { tabIndex: 0 }, p.run.output || '(no output yet)')
-    out.setAttribute('aria-label', p.label + ' run output')
-    kids.push(meta, out)
-  } else {
-    kids.push(el('p', { className: 'empty' }, 'No run yet'))
+function buildColumn(id, container) {
+  const col = {
+    title: el('h2', { id: 'h-' + id }),
+    vendor: el('p', { className: 'vendor' }),
+    brief: el('p', { className: 'text' }),
+    notes: el('p', { className: 'text' }),
+    noRun: el('p', { className: 'empty' }, 'No run yet'),
+    status: el('span'),
+    kill: el('button', { type: 'button', className: 'danger' }, 'Kill run'),
+    out: el('pre', { tabIndex: 0 }),
   }
-  container.replaceChildren(...kids)
+  col.kill.onclick = () => post('/kill/' + id)
+  col.meta = el('div', { className: 'run-meta' }, col.status, col.kill)
+  container.append(
+    col.title, col.vendor,
+    el('h3', {}, 'Brief'), col.brief,
+    el('h3', {}, 'Notes'), col.notes,
+    el('h3', {}, 'Run output'), col.noRun, col.meta, col.out,
+  )
+  return col
+}
 
-  const out = container.querySelector('pre')
-  if (out) out.scrollTop = wasAtBottom ? out.scrollHeight : prevTop
+const setText = (node, text) => {
+  if (node.textContent !== text) node.textContent = text
+}
+
+function renderParty(id, p, container) {
+  const col = columns[id] || (columns[id] = buildColumn(id, container))
+  setText(col.title, p.label)
+  setText(col.vendor, p.vendor)
+  setText(col.brief, p.brief)
+  col.notes.className = p.notes ? 'text' : 'empty'
+  setText(col.notes, p.notes || 'No notes yet')
+
+  col.noRun.hidden = !!p.run
+  col.meta.hidden = !p.run
+  col.out.hidden = !p.run
+  if (!p.run) return
+
+  setText(col.status, `Run ${p.run.id} (${p.run.trigger}), ` + (p.running ? `running, pid ${p.run.pid ?? '?'}` : `finished, exit ${p.run.exit_code ?? '?'}`))
+  col.kill.hidden = !p.running
+  col.out.setAttribute('aria-label', p.label + ' run output')
+
+  const text = p.run.output || '(no output yet)'
+  if (col.out.textContent === text) return
+  const wasAtBottom = col.out.scrollHeight - col.out.scrollTop - col.out.clientHeight < 8
+  const top = col.out.scrollTop
+  col.out.textContent = text
+  col.out.scrollTop = wasAtBottom ? col.out.scrollHeight : top
 }
 
 function renderConversation(state) {
@@ -144,8 +163,8 @@ function render(state) {
   status.textContent = state.paused ? 'Waking paused' : 'Waking active'
   status.className = state.paused ? 'paused' : ''
   $('closed').textContent = state.closed ? 'Thread closed.' : ''
-  if (changed('a', state.parties.a)) renderParty('a', state.parties.a, $('col-a'))
-  if (changed('b', state.parties.b)) renderParty('b', state.parties.b, $('col-b'))
+  renderParty('a', state.parties.a, $('col-a'))
+  renderParty('b', state.parties.b, $('col-b'))
   if (changed('conv', [state.messages, state.events, state.parties.a.label, state.parties.b.label])) renderConversation(state)
 }
 
