@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { startServer } from '../src/server.ts'
 import type { App } from '../src/types.ts'
-import { fakeConfig, waitFor, writeMcpJson } from './helpers.ts'
+import { call, connect, fakeConfig, waitFor, writeMcpJson } from './helpers.ts'
 
 let app: App | undefined
 afterEach(async () => {
@@ -31,8 +31,8 @@ test('seed → automatic exchange ends at done; no wakes after', async () => {
   await done(a)
   const before = evs(a)
   assert.ok(a.store.messages().at(-1)!.done)
-  const lastSkip = before.findLastIndex((e) => e[0] === 'wake_skipped')
-  assert.ok(!before.slice(lastSkip).some((e) => e[0] === 'wake_sent'))
+  const firstClosed = before.findIndex((e) => e[0] === 'wake_skipped' && e[2] === 'closed')
+  assert.ok(!before.slice(firstClosed).some((e) => e[0] === 'wake_sent'))
   await settle()
   assert.deepEqual(evs(a), before)
 })
@@ -103,4 +103,21 @@ test('spawn throwing synchronously finishes the run, party not busy', async () =
   assert.ok('runId' in r)
   assert.ok(a.store.latestRun('a')!.finished_at != null)
   assert.equal(a.waker.isRunning('a'), false)
+})
+
+test('missing command: two failed wakes then retries_exhausted, relay keeps serving', async () => {
+  process.env.FAKE_VENDOR_KEY = 'k'
+  const cfg = fakeConfig('reply', 'reply')
+  cfg.parties.b.command = ['no-such-cmd-xyz', '{prompt}']
+  app = await startServer(cfg)
+  seed(app)
+  await waitFor(() => has(app!, 'wake_skipped', 'b', 'retries_exhausted'), 10000)
+  const before = evs(app)
+  assert.equal(before.filter((e) => e[0] === 'wake_sent' && e[1] === 'b').length, 2)
+  assert.equal(before.filter((e) => e[0] === 'wake_failed' && e[1] === 'b' && e[2] === 'spawn error').length, 2)
+  await settle()
+  assert.deepEqual(evs(app), before)
+  const client = await connect(`${app.url}/mcp/ta`, 'x')
+  assert.equal((await call(client, 'check_messages')).thread.length, 1)
+  await client.close()
 })
