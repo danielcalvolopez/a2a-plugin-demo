@@ -4,15 +4,17 @@
       "label": "Party A",
       "vendor": "Claude Code",
       "token": "env:PARTY_A_TOKEN",
-      "env": ["ANTHROPIC_API_KEY"],
+      "env": ["USER"],
       "brief": "You represent Team A. Agree a date and a title for a joint webinar with Team B. You cannot do Mondays.",
       "cwd": "agents/a",
       "command": [
         "claude", "-p", "{prompt}",
-        "--bare",
+        "--setting-sources", "project",
         "--tools", "",
         "--strict-mcp-config", "--mcp-config", "mcp.json",
-        "--allowedTools", "mcp__relay__check_messages,mcp__relay__send_message,mcp__relay__save_notes"
+        "--allowedTools", "mcp__relay__check_messages,mcp__relay__send_message,mcp__relay__save_notes",
+        "--permission-mode", "dontAsk",
+        "--disable-slash-commands"
       ]
     },
     "b": {

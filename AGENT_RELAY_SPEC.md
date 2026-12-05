@@ -44,15 +44,17 @@ One config file (`relay.config.json`, with secrets from `.env`) defines the two 
       "label": "Party A",
       "vendor": "Claude Code",
       "token": "env:PARTY_A_TOKEN",
-      "env": ["ANTHROPIC_API_KEY"],
+      "env": ["USER"],
       "brief": "You represent Team A. Agree a date and a title for a joint webinar with Team B. You cannot do Mondays.",
       "cwd": "agents/a",
       "command": [
         "claude", "-p", "{prompt}",
-        "--bare",
+        "--setting-sources", "project",
         "--tools", "",
         "--strict-mcp-config", "--mcp-config", "mcp.json",
-        "--allowedTools", "mcp__relay__check_messages,mcp__relay__send_message,mcp__relay__save_notes"
+        "--allowedTools", "mcp__relay__check_messages,mcp__relay__send_message,mcp__relay__save_notes",
+        "--permission-mode", "dontAsk",
+        "--disable-slash-commands"
       ]
     },
     "b": {
@@ -75,7 +77,11 @@ The commands above are a starting point. Verify every flag against each tool's `
 
 - `--allowedTools` only pre-approves tools. It does not remove others, and read-only built-in tools (Read, Grep, Glob) run without approval. `--tools ""` is what removes the built-in tools.
 - `--strict-mcp-config --mcp-config mcp.json` loads only the relay server.
-- `--bare` skips the user's hooks, plugins and CLAUDE.md files so the woken agent sees only the relay. Under `--bare`, Claude Code signs in only with `ANTHROPIC_API_KEY`, not a subscription login. See section 10.
+- `--bare` is not used: under `--bare` Claude Code signs in only with `ANTHROPIC_API_KEY`, and the demo uses the user's subscription login. See section 10.
+- `--setting-sources project` loads only `agents/a/.claude/settings.json` (committed, no hooks). That drops the user's settings, so their hooks and plugins do not load. It does not stop `~/.claude/CLAUDE.md`, ancestor `CLAUDE.md` files or auto memory from loading. The project settings file turns those off: `env.CLAUDE_CODE_DISABLE_CLAUDE_MDS = "1"`, `autoMemoryEnabled: false`. It also sets `disableAllHooks`, `disableClaudeAiConnectors` and `includeGitInstructions: false`.
+- `--permission-mode dontAsk` denies anything not pre-approved. `--disable-slash-commands` removes the bundled skills and commands.
+- Subscription sign-in reads the macOS keychain and needs `USER` in the environment, so party a's `env` is `["USER"]`.
+- `pnpm sandbox-check a` checks all of this from the `stream-json` init event: the tool list is exactly the three relay tools, only the `relay` MCP server, no user plugins, skills, hooks or auto memory.
 
 The Gemini command has not been checked. Gemini CLI was not installed when this spec was written.
 
@@ -229,4 +235,5 @@ Report what you find. Do not work around these silently.
 - Which Google command-line agent is current and installable, whether it has a run-once mode, and what it costs.
 - Whether trusting one MCP server is enough for the Google agent to call its tools in run-once mode with no confirmation, and which setting turns off its built-in tools.
 - Claude sign-in: `--bare` needs `ANTHROPIC_API_KEY` (pay-per-use). If the demo must use a subscription login, drop `--bare` and use `--setting-sources project` with a minimal project settings file instead. Then check in Phase 4 that the user's CLAUDE.md files and hooks do not load.
+  *Found (Claude Code 2.1.336):* the subscription login works from the minimal env once `USER` is added. `--setting-sources project` alone still loaded `~/.claude/CLAUDE.md`, the repo root and `agents/a` `CLAUDE.md` files, and auto memory. `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` in the project settings `env` and `autoMemoryEnabled: false` stop all of them. User hooks and plugins do not load. One wake takes about 8 to 9 seconds.
 - How long one wake takes on each side, since that sets the pace of the demo.
