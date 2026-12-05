@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent relay panel</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1a1d23; --muted: #4b5563; --border: #d5d9e0;
+    --accent: #1d4ed8; --warn-bg: #fef3c7; --warn-text: #7c2d12;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--border); }
+  h1 { font-size: 1.4rem; margin: 0 auto 0 0; }
+  h2 { font-size: 1.15rem; margin: 0 0 4px; }
+  h3 { font-size: 0.8rem; margin: 16px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); cursor: pointer; }
+  button:hover { background: #eef1f6; }
+  button.danger { border-color: #b91c1c; color: #991b1b; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #status { padding: 4px 10px; border-radius: 6px; font-weight: 600; }
+  #status.paused { background: var(--warn-bg); color: var(--warn-text); }
+  main { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 16px; padding: 16px 24px; align-items: start; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+  .vendor { color: var(--muted); margin: 0; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  pre { margin: 0; padding: 10px; max-height: 320px; overflow: auto; background: #111827; color: #f3f4f6; border-radius: 6px; font-size: 0.85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .run-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .msg { border: 1px solid var(--border); border-left: 5px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .msg.b { border-left-color: #b45309; }
+  .msg .who { font-weight: 600; }
+  .msg .meta { color: var(--muted); font-size: 0.85rem; }
+  .event { color: var(--muted); font-size: 0.85rem; padding: 2px 12px; margin-bottom: 6px; border-left: 2px dashed var(--border); }
+  .empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent relay</h1>
+  <span id="status" role="status"></span>
+  <button type="button" id="pause">Pause waking</button>
+  <button type="button" id="resume">Resume waking</button>
+  <button type="button" id="reset" class="danger">Reset</button>
+</header>
+<main>
+  <section id="col-a" aria-labelledby="h-a"></section>
+  <section aria-labelledby="h-conv">
+    <h2 id="h-conv">Conversation</h2>
+    <p id="closed" class="meta"></p>
+    <div id="conversation" aria-live="polite"></div>
+  </section>
+  <section id="col-b" aria-labelledby="h-b"></section>
+</main>
+<script>
+const base = '/api/' + location.pathname.split('/')[2]
+const $ = (id) => document.getElementById(id)
+
+function el(tag, props, ...children) {
+  const node = document.createElement(tag)
+  Object.assign(node, props)
+  node.append(...children)
+  return node
+}
+
+async function post(path) {
+  await fetch(base + path, { method: 'POST' })
+  refresh()
+}
+
+$('pause').onclick = () => post('/pause')
+$('resume').onclick = () => post('/resume')
+$('reset').onclick = () => {
+  if (confirm('Reset the conversation, notes and runs?')) post('/reset')
+}
+
+function renderParty(id, p, container) {
+  const prev = container.querySelector('pre')
+  const wasAtBottom = prev ? prev.scrollHeight - prev.scrollTop - prev.clientHeight < 8 : true
+  const prevTop = prev ? prev.scrollTop : 0
+
+  const kids = [
+    el('h2', { id: 'h-' + id }, p.label),
+    el('p', { className: 'vendor' }, p.vendor),
+    el('h3', {}, 'Brief'),
+    el('p', { className: 'text' }, p.brief),
+    el('h3', {}, 'Notes'),
+    p.notes ? el('p', { className: 'text' }, p.notes) : el('p', { className: 'empty' }, 'No notes yet'),
+    el('h3', {}, 'Run output'),
+  ]
+  if (p.run) {
+    const meta = el('div', { className: 'run-meta' })
+    meta.append(el('span', {}, `Run ${p.run.id} (${p.run.trigger}), ` + (p.running ? `running, pid ${p.run.pid ?? '?'}` : `finished, exit ${p.run.exit_code ?? '?'}`)))
+    if (p.running) {
+      const kill = el('button', { type: 'button', className: 'danger' }, 'Kill run')
+      kill.onclick = () => post('/kill/' + id)
+      meta.append(kill)
+    }
+    const out = el('pre', { tabIndex: 0 }, p.run.output || '(no output yet)')
+    out.setAttribute('aria-label', p.label + ' run output')
+    kids.push(meta, out)
+  } else {
+    kids.push(el('p', { className: 'empty' }, 'No run yet'))
+  }
+  container.replaceChildren(...kids)
+
+  const out = container.querySelector('pre')
+  if (out) out.scrollTop = wasAtBottom ? out.scrollHeight : prevTop
+}
+
+function renderConversation(state) {
+  const items = [
+    ...state.messages.map((m) => ({ kind: 'message', at: m.created_at, order: 0, id: m.id, m })),
+    ...state.events.map((e) => ({ kind: 'event', at: e.created_at, order: 1, id: e.id, e })),
+  ].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.order - y.order || x.id - y.id))
+
+  const nodes = items.map((item) => {
+    if (item.kind === 'message') {
+      const m = item.m
+      const party = state.parties[m.sender]
+      const card = el('article', { className: 'msg ' + m.sender })
+      const meta = [party.vendor, m.client_name ? 'client ' + m.client_name : null, m.done ? 'done' : null, m.created_at].filter(Boolean).join(' · ')
+      card.append(el('div', { className: 'who' }, party.label), el('div', { className: 'meta' }, meta), el('p', { className: 'text' }, m.text))
+      return card
+    }
+    const e = item.e
+    const who = e.party ? state.parties[e.party].label + ' ' : ''
+    return el('div', { className: 'event' }, `Event: ${e.type}`, who ? ` (${who.trim()})` : '', e.detail ? ` - ${e.detail}` : '', ` · ${e.created_at}`)
+  })
+  $('conversation').replaceChildren(...(nodes.length ? nodes : [el('p', { className: 'empty' }, 'Nothing yet')]))
+}
+
+const lastRendered = {}
+const changed = (key, value) => {
+  const json = JSON.stringify(value)
+  if (lastRendered[key] === json) return false
+  lastRendered[key] = json
+  return true
+}
+
+function render(state) {
+  const status = $('status')
+  status.textContent = state.paused ? 'Waking paused' : 'Waking active'
+  status.className = state.paused ? 'paused' : ''
+  $('closed').textContent = state.closed ? 'Thread closed.' : ''
+  if (changed('a', state.parties.a)) renderParty('a', state.parties.a, $('col-a'))
+  if (changed('b', state.parties.b)) renderParty('b', state.parties.b, $('col-b'))
+  if (changed('conv', [state.messages, state.events, state.parties.a.label, state.parties.b.label])) renderConversation(state)
+}
+
+let inflight = false
+async function refresh() {
+  if (inflight) return
+  inflight = true
+  try {
+    const res = await fetch(base + '/state', { cache: 'no-store' })
+    if (res.ok) render(await res.json())
+  } catch {
+    // relay unreachable; keep the last view and retry on the next tick
+  } finally {
+    inflight = false
+  }
+}
+
+refresh()
+setInterval(refresh, 1000)
+</script>
+</body>
+</html>
