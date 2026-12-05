@@ -64,7 +64,7 @@ export async function startServer(config: Config): Promise<App> {
       root === 'panel'
         ? segments.length === 3
         : (segments.length === 4 && (action === 'state' || Object.hasOwn(actions, action))) ||
-          (segments.length === 5 && action === 'kill' && partyIds.includes(arg as PartyId))
+          (segments.length === 5 && (action === 'kill' || action === 'prompt') && partyIds.includes(arg as PartyId))
     if (!known) return send(res, 404, 'Not found'), true
     if (req.method !== expected) return send(res, 405, 'Method not allowed'), true
 
@@ -72,6 +72,20 @@ export async function startServer(config: Config): Promise<App> {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(await readFile(PANEL_PATH))
     } else if (action === 'state') {
       sendJson(res, state())
+    } else if (action === 'prompt') {
+      let text: unknown
+      try {
+        text = (JSON.parse(await readBody(req)) as { text?: unknown }).text
+      } catch {
+        return send(res, 400, 'Invalid JSON'), true
+      }
+      const prompt = typeof text === 'string' ? text.trim() : ''
+      if (!prompt) return send(res, 400, 'prompt must not be empty'), true
+      if (prompt.startsWith('-')) return send(res, 400, 'prompt must not start with "-"'), true
+      const p = arg as PartyId
+      if (waker.isRunning(p)) return res.writeHead(409, { 'content-type': 'application/json' }).end('{"busy":true}'), true
+      store.addEvent('prompt', p, prompt)
+      sendJson(res, waker.runParty(p, prompt, 'prompt'))
     } else {
       if (action === 'kill') waker.kill(arg as PartyId)
       else actions[action]()

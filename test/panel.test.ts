@@ -102,3 +102,50 @@ test('panel.html keeps the [hidden] attribute effective and Kill run hidden when
   assert.match(html, /\[hidden\]\s*\{\s*display:\s*none\s*!important/)
   assert.match(html, /col\.kill\.hidden = !p\.run \|\| !p\.running\n\s*if \(!p\.run\) return/)
 })
+
+const prompt = (p: string, text: unknown) =>
+  fetch(`${app!.url}/api/adm/prompt/${p}`, { method: 'POST', body: JSON.stringify({ text }) })
+
+test('prompt runs the party command and output shows the answer', async () => {
+  app = await startServer(fakeConfig('reply', 'reply'))
+  writeMcpJson(app)
+  const res = await prompt('a', '  Summarise where things stand  ')
+  assert.equal(res.status, 200)
+  assert.ok(typeof ((await res.json()) as any).runId === 'number')
+  await waitFor(() => !app!.waker.isRunning('a'))
+  const state: any = await (await fetch(`${app.url}/api/adm/state`)).json()
+  assert.match(state.parties.a.run.output, /SUMMARY:/)
+  assert.ok(state.events.some((e: any) => e.type === 'prompt' && e.party === 'a' && e.detail === 'Summarise where things stand'))
+})
+
+test('prompt while busy → 409, no second run', async () => {
+  app = await startServer(fakeConfig('reply', 'reply'))
+  writeMcpJson(app)
+  assert.equal((await prompt('b', 'FAKE:sleep:30000')).status, 200)
+  await waitFor(() => app!.waker.isRunning('b'))
+  const res = await prompt('b', 'again')
+  assert.equal(res.status, 409)
+  assert.deepEqual(await res.json(), { busy: true })
+  assert.equal(app.store.events().filter((e) => e.type === 'prompt').length, 1)
+})
+
+test('prompt starting with "-" → 400; empty and bad body → 400', async () => {
+  app = await startServer(fakeConfig('reply', 'reply'))
+  const res = await prompt('a', ' --help')
+  assert.equal(res.status, 400)
+  assert.equal(await res.text(), 'prompt must not start with "-"')
+  assert.equal((await prompt('a', '   ')).status, 400)
+  assert.equal((await prompt('a', 5)).status, 400)
+  assert.equal((await fetch(`${app.url}/api/adm/prompt/a`, { method: 'POST', body: 'nope' })).status, 400)
+  assert.equal((await fetch(`${app.url}/api/adm/prompt/a`)).status, 405)
+  assert.equal(app.waker.isRunning('a'), false)
+})
+
+test('"Start the conversation…" on empty thread → a sends, b gets woken', async () => {
+  app = await startServer(fakeConfig('reply', 'reply'))
+  writeMcpJson(app)
+  assert.equal((await prompt('a', 'Start the conversation with the other party.')).status, 200)
+  await waitFor(() => app!.store.messages().some((m) => m.sender === 'b'))
+  assert.equal(app.store.messages()[0].sender, 'a')
+  assert.ok(app.store.events().some((e) => e.type === 'wake_sent' && e.party === 'b'))
+})

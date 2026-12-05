@@ -34,6 +34,10 @@
   .msg .who { font-weight: 600; }
   .msg .meta { color: var(--muted); font-size: 0.85rem; }
   .event { color: var(--muted); font-size: 0.85rem; padding: 2px 12px; margin-bottom: 6px; border-left: 2px dashed var(--border); }
+  form { margin-top: 16px; }
+  textarea { display: block; width: 100%; font: inherit; padding: 6px 8px; margin: 4px 0 8px; border: 1px solid var(--border); border-radius: 6px; resize: vertical; }
+  .form-note { margin-left: 8px; color: var(--muted); }
+  .form-error { color: #991b1b; font-weight: 600; margin: 4px 0 0; }
   .empty { color: var(--muted); font-style: italic; }
 </style>
 </head>
@@ -65,9 +69,10 @@ function el(tag, props, ...children) {
   return node
 }
 
-async function post(path) {
-  await fetch(base + path, { method: 'POST' })
+async function post(path, body) {
+  const res = await fetch(base + path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
   refresh()
+  return res
 }
 
 $('pause').onclick = () => post('/pause')
@@ -90,12 +95,32 @@ function buildColumn(id, container) {
     out: el('pre', { tabIndex: 0 }),
   }
   col.kill.onclick = () => post('/kill/' + id)
+  col.input = el('textarea', { id: 'prompt-' + id, rows: 3 })
+  col.send = el('button', { type: 'submit' }, 'Send')
+  col.note = el('span', { className: 'form-note', hidden: true }, 'Run in progress')
+  col.error = el('p', { className: 'form-error', role: 'alert' })
+  col.form = el('form', {}, el('h3', {}, 'Prompt'), el('label', { htmlFor: 'prompt-' + id }, 'Talk to this agent'), col.input, col.send, col.note, col.error)
+  col.form.onsubmit = async (event) => {
+    event.preventDefault()
+    const text = col.input.value
+    col.error.textContent = ''
+    col.send.disabled = true
+    try {
+      const res = await post('/prompt/' + id, { text })
+      if (res.ok) col.input.value = ''
+      else col.error.textContent = res.status === 409 ? 'Run in progress' : await res.text()
+    } catch {
+      col.error.textContent = 'Relay unreachable'
+    }
+    col.send.disabled = !!col.running
+  }
   col.meta = el('div', { className: 'run-meta' }, col.status, col.kill)
   container.append(
     col.title, col.vendor,
     el('h3', {}, 'Brief'), col.brief,
     el('h3', {}, 'Notes'), col.notes,
     el('h3', {}, 'Run output'), col.noRun, col.meta, col.out,
+    col.form,
   )
   return col
 }
@@ -107,6 +132,9 @@ const setText = (node, text) => {
 function renderParty(id, p, container) {
   const col = columns[id] || (columns[id] = buildColumn(id, container))
   setText(col.title, p.label)
+  col.running = p.running
+  col.send.disabled = p.running
+  col.note.hidden = !p.running
   setText(col.vendor, p.vendor)
   setText(col.brief, p.brief)
   col.notes.className = p.notes ? 'text' : 'empty'
