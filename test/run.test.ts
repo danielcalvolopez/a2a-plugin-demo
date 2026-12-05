@@ -27,6 +27,12 @@ test('agentEnv: own token, PATH, HOME, listed vars only', () => {
   assert.equal(e.PARTY_A_TOKEN, 'ta')
 })
 
+test('agentEnv: party home replaces HOME', () => {
+  const cfg = fakeConfig('silent', 'silent')
+  assert.equal(agentEnv({ ...cfg.parties.b, home: '/private/home' }, { PATH: 'p', HOME: 'h' }).HOME, '/private/home')
+  assert.equal(agentEnv(cfg.parties.b, { PATH: 'p', HOME: 'h' }).HOME, 'h')
+})
+
 test('fake agent process sees only its env', async () => {
   const a = await start('silent')
   process.env.ADMIN_TOKEN = 'leak'

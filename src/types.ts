@@ -23,6 +23,7 @@ export interface PartyConfig {
   env: string[]
   brief: string
   cwd: string
+  home?: string
   command: string[]
 }
 

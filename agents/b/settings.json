@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["mcp(relay/*)"],
+    "deny": ["command(*)", "read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)"]
+  }
+}

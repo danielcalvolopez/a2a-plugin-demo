@@ -13,6 +13,7 @@ export function agentEnv(p: PartyConfig, env: NodeJS.ProcessEnv): Record<string,
     const value = env[name]
     if (value !== undefined) out[name] = value
   }
+  if (p.home) out.HOME = p.home
   out[p.tokenVar] = p.token
   return out
 }

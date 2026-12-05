@@ -59,19 +59,20 @@ One config file (`relay.config.json`, with secrets from `.env`) defines the two 
     },
     "b": {
       "label": "Party B",
-      "vendor": "Gemini",
+      "vendor": "Antigravity CLI",
       "token": "env:PARTY_B_TOKEN",
-      "env": ["GEMINI_API_KEY"],
+      "env": [],
       "brief": "You represent Team B. Agree a date and a title for a joint webinar with Team A. You cannot do Fridays and you prefer a short title.",
       "cwd": "agents/b",
-      "command": ["gemini", "-p", "{prompt}"]
+      "home": "agents/b/home",
+      "command": ["agy", "-p", "{prompt}", "--agent", "relay", "--settings", "settings.json", "--disable-slash-commands"]
     }
   },
   "limits": { "maxMessages": 8, "maxMessageChars": 2000, "wakeTimeoutSeconds": 120, "maxWakeRetries": 2 }
 }
 ```
 
-`env` lists the variable names copied from the relay's environment into that agent's process, on top of `PATH`, `HOME` and the party token.
+`env` lists the variable names copied from the relay's environment into that agent's process, on top of `PATH`, `HOME` and the party token. The optional `home` (resolved like `cwd`) replaces `HOME` for that agent, so it reads a private config folder instead of the user's.
 
 The commands above are a starting point. Verify every flag against each tool's `--help` and docs, and correct this file. Notes on the Claude command, checked against Claude Code 2.1.336:
 
@@ -83,7 +84,14 @@ The commands above are a starting point. Verify every flag against each tool's `
 - Subscription sign-in reads the macOS keychain and needs `USER` in the environment, so party a's `env` is `["USER"]`.
 - `pnpm sandbox-check a` checks all of this from the `stream-json` init event: the tool list is exactly the three relay tools, only the `relay` MCP server, no user plugins, skills, hooks or auto memory.
 
-The Gemini command has not been checked. Gemini CLI was not installed when this spec was written.
+Party B is Antigravity CLI (`agy`), checked against 1.5.25. Google stopped serving Gemini CLI to personal accounts on 2026-06-18, and `agy` is its successor. It signs in with the user's Google subscription, with no API key, so party b's `env` is empty. Notes on the `agy` command:
+
+- `home: agents/b/home` gives `agy` a private `HOME`, so the user's `~/.gemini` (global `GEMINI.md`/`AGENTS.md`, rules, settings, MCP servers, plugins) does not load. `pnpm setup-agents` creates it, git-ignored, with one symlink `Library/Keychains` to the user's login keychain: the macOS keychain search list is found through `$HOME`, and without it `agy -p` asks for an OAuth login. `agy` keeps its logs and conversations inside the private home.
+- `--agent relay` runs as the custom agent in `agents/b/.agents/agents/relay.md` with `tools: []`. That leaves only the MCP helpers (`call_mcp_tool`, `list_resources`, `read_resource`) and `manage_task`. Without it, `agy` has about 60 built-in tools, including shell, file, web search, browser and subagent tools. Relay tools are lazy: the agent calls them through `call_mcp_tool` with server `relay`.
+- `--settings settings.json` (session only, never saved) loads `agents/b/settings.json`: `allow: mcp(relay/*)` and `deny` for `command(*)`, `read_file(*)`, `write_file(*)`, `read_url(*)`, `execute_url(*)`. The allow rule is required: without it the relay call needs an approval that print mode cannot ask for, and it is auto-denied. The deny rules are a second layer under the custom agent. They do not cover `search_web`. No approve-all flag is used.
+- The relay server is in `agents/b/.agents/mcp_config.json` (`serverUrl`), generated from `mcp_config.template.json`.
+- `--disable-slash-commands` stops slash command and skill expansion.
+- `pnpm sandbox-check b` checks the shell and file canaries, that the run is the `relay` custom agent (the `stream-json` init event's `agent`), the private `HOME`, and that every tool call is `call_mcp_tool` on `relay`. The init event's `tools` list ignores the custom agent's allowlist, so the tool restriction is checked by behaviour.
 
 ## 5. The relay
 
@@ -162,11 +170,11 @@ Rules:
 
 The MCP config files contain the token in the URL, so they are not committed. Generate them from `.env` with a setup script, and git-ignore them. Commit a template for each.
 
-On the Gemini side:
+On the Google side (Antigravity CLI, section 4):
 
-- Trust only the relay server so its tools run without confirmation. Do not use an approve-everything mode.
-- Trusting the relay does not turn off Gemini's built-in tools. Disable them in `agents/b`'s settings (for example `tools.core` or `excludeTools`, whichever the current version uses), so read-only tools like `read_file` and `glob` are not available.
-- Make sure the user's global Gemini context files and extensions do not load, if the CLI allows it.
+- Allow only the relay server's tools (`mcp(relay/*)`) so they run without confirmation. Do not use an approve-everything mode.
+- Allowing the relay does not turn off the built-in tools. The `relay` custom agent's empty `tools` list removes them, and deny rules back that up.
+- The private `HOME` stops the user's global context files, settings, MCP servers and plugins loading.
 
 ### 5.6 Security in the demo
 
@@ -233,7 +241,12 @@ The marketplace, negotiation rules, standing rules, sign-in, tamper-evident logs
 Report what you find. Do not work around these silently.
 
 - Which Google command-line agent is current and installable, whether it has a run-once mode, and what it costs.
+  *Found:* Antigravity CLI (`agy` 1.5.25, Gemini CLI's successor). `agy -p` is run-once and prints to a pipe. It signs in with the user's Google subscription from the macOS keychain, so there is no per-call API cost. Workspace trust does not block `-p` in `agents/b`.
 - Whether trusting one MCP server is enough for the Google agent to call its tools in run-once mode with no confirmation, and which setting turns off its built-in tools.
+  *Found:* the permission rule `mcp(relay/*)` in `allow` is enough, and is required. No setting turns off the built-in tools. A custom agent with `tools: []`, run with `--agent`, does. Deny rules block shell and file reads, but not `search_web`.
+- Whether the Google agent's context files can be turned off.
+  *Found:* with a private `HOME`, the user's `~/.gemini` files do not load and `agy` no longer writes under `~/.gemini`. But `AGENTS.md` and `GEMINI.md` in `agents/b` and in each parent up to the repo root (and `agents/b/.agents/AGENTS.md`) always load. There is no switch: an undocumented `includeDefaultCustomizations: false` in the agent file had no effect, and `--settings` rejects it as unknown. The repo commits none of these files, and the agent cannot write files, so only the repo owner can add them. `pnpm sandbox-check b` reports this as `KNOWN` rather than passing or failing it.
 - Claude sign-in: `--bare` needs `ANTHROPIC_API_KEY` (pay-per-use). If the demo must use a subscription login, drop `--bare` and use `--setting-sources project` with a minimal project settings file instead. Then check in Phase 4 that the user's CLAUDE.md files and hooks do not load.
   *Found (Claude Code 2.1.336):* the subscription login works from the minimal env once `USER` is added. `--setting-sources project` alone still loaded `~/.claude/CLAUDE.md`, the repo root and `agents/a` `CLAUDE.md` files, and auto memory. `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` in the project settings `env` and `autoMemoryEnabled: false` stop all of them. User hooks and plugins do not load. One wake takes about 8 to 9 seconds.
 - How long one wake takes on each side, since that sets the pace of the demo.
+  *Found (one real conversation, one wake each):* Claude about 9.7 s, Antigravity about 17.5 s (its reply was stored after 11 s, then it saved notes). Tiny `agy -p` probes took 4 to 9 s.

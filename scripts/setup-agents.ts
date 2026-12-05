@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { PartyId } from '../src/types.ts'
 
@@ -35,4 +35,15 @@ const outputs = templates.map((file) => {
 for (const { out, text } of outputs) {
   writeFileSync(out, text)
   console.log(`Wrote ${out}`)
+}
+
+// A party with a private home still needs the macOS login keychain for its subscription sign-in.
+const parties: { home?: string }[] = Object.values(JSON.parse(readFileSync('relay.config.json', 'utf8')).parties)
+for (const { home } of parties) {
+  if (!home || process.platform !== 'darwin') continue
+  const link = path.join(home, 'Library', 'Keychains')
+  if (existsSync(link)) continue
+  mkdirSync(path.dirname(link), { recursive: true })
+  symlinkSync(path.join(process.env.HOME ?? '', 'Library', 'Keychains'), link)
+  console.log(`Linked ${link} to the login keychain`)
 }

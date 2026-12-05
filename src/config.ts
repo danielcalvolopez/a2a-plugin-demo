@@ -25,7 +25,13 @@ function loadParty(id: PartyId, raw: RawParty, dir: string, env: NodeJS.ProcessE
     throw new Error(`Party ${id}: command must contain {prompt}`)
   }
   const tokenVar = raw.token.slice('env:'.length)
-  return { ...raw, token: requireEnv(env, tokenVar), tokenVar, cwd: path.resolve(dir, raw.cwd) }
+  return {
+    ...raw,
+    token: requireEnv(env, tokenVar),
+    tokenVar,
+    cwd: path.resolve(dir, raw.cwd),
+    ...(raw.home && { home: path.resolve(dir, raw.home) }),
+  }
 }
 
 export function loadConfig(file: string, env: NodeJS.ProcessEnv): Config {

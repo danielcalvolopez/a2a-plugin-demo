@@ -39,6 +39,16 @@ test('resolves env: tokens, tokenVar, absolute cwd, defaults', () => {
   assert.equal(c.limits.maxMessages, 8)
 })
 
+test('resolves an optional home against the config folder', () => {
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+  raw.parties.b.home = 'agents/b/home'
+  const homeFile = path.join(dir, 'home.config.json')
+  fs.writeFileSync(homeFile, JSON.stringify(raw))
+  const c = loadConfig(homeFile, { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' })
+  assert.equal(c.parties.b.home, path.join(dir, 'agents/b/home'))
+  assert.equal(c.parties.a.home, undefined)
+})
+
 test('throws on missing token env var', () =>
   assert.throws(() => loadConfig(file, { PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' }), /PARTY_A_TOKEN/))
 
