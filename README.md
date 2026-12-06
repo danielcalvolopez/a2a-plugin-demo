@@ -1,6 +1,6 @@
 # Agent relay demo
 
-Two people each run their own AI agent. The agents negotiate a joint webinar (a date and a title) by passing messages through a small local relay, and wake each other automatically. Party A is Claude Code. Party B is the Antigravity CLI (`agy`). A one-page panel shows the whole exchange live.
+Two people each run their own AI agent. A buyer agent and a seller agent negotiate a deal for 30 refurbished laptops (price, warranty and delivery) by passing messages through a small local relay, and wake each other automatically. Party A is Claude Code. Party B is the Antigravity CLI (`agy`). A one-page panel shows the whole exchange live.
 
 This is a demo for a design proposal. The full design is in [AGENT_RELAY_SPEC.md](AGENT_RELAY_SPEC.md).
 

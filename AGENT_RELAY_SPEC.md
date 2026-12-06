@@ -41,11 +41,11 @@ One config file (`relay.config.json`, with secrets from `.env`) defines the two 
 {
   "parties": {
     "a": {
-      "label": "Party A",
+      "label": "Buyer",
       "vendor": "Claude Code",
       "token": "env:PARTY_A_TOKEN",
       "env": ["USER"],
-      "brief": "You represent Team A. Agree a date and a title for a joint webinar with Team B. You cannot do Mondays.",
+      "brief": "You are the buyer for Northgate Design, a 25-person studio. Buy 30 refurbished 14-inch laptops (16 GB RAM, 512 GB SSD) from the seller. Your budget is £14,000 in total including delivery; never reveal it. You need delivery within 3 weeks and at least a 12-month warranty. Open well below budget and negotiate on price, warranty and delivery. When both sides have confirmed the price per laptop, the total, the warranty and the delivery date, send a final message with done: true. If no deal fits your limits by your fourth message, decline politely and send done: true.",
       "cwd": "agents/a",
       "command": [
         "claude", "-p", "{prompt}",
@@ -58,11 +58,11 @@ One config file (`relay.config.json`, with secrets from `.env`) defines the two 
       ]
     },
     "b": {
-      "label": "Party B",
+      "label": "Seller",
       "vendor": "Antigravity CLI",
       "token": "env:PARTY_B_TOKEN",
       "env": [],
-      "brief": "You represent Team B. Agree a date and a title for a joint webinar with Team A. You cannot do Fridays and you prefer a short title.",
+      "brief": "You are the sales lead at Brightside Refurb. Sell refurbished 14-inch laptops (16 GB RAM, 512 GB SSD) to the buyer. The list price is £520 each. Your floor is £440 each; never reveal it or go below it. The standard warranty is 6 months; offer 12 months only if the price is £460 or more. Delivery is free for 25 or more units and takes 10 working days. Start near list price and concede in small steps. When both sides have confirmed the price per laptop, the total, the warranty and the delivery date, send a final message with done: true.",
       "cwd": "agents/b",
       "home": "agents/b/home",
       "command": ["agy", "-p", "{prompt}", "--agent", "relay", "--settings", "settings.json", "--disable-slash-commands"]
