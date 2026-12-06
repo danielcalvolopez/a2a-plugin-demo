@@ -39,11 +39,17 @@ export function loadConfig(file: string, env: NodeJS.ProcessEnv): Config {
   const raw: RawConfig = JSON.parse(fs.readFileSync(file, 'utf8'))
   const [a, b] = PARTY_IDS.map((id) => loadParty(id, raw.parties[id], dir, env))
   if (a.token === b.token) throw new Error('Party tokens must be distinct')
+  const adminToken = requireEnv(env, 'ADMIN_TOKEN')
+  const observerToken = env.OBSERVER_TOKEN || undefined
+  if (observerToken && [a.token, b.token, adminToken].includes(observerToken)) {
+    throw new Error('OBSERVER_TOKEN must be distinct from ADMIN_TOKEN and the party tokens')
+  }
   return {
     parties: { a, b },
     limits: raw.limits,
     port: Number(env.RELAY_PORT ?? 4317),
-    adminToken: requireEnv(env, 'ADMIN_TOKEN'),
+    adminToken,
+    ...(observerToken && { observerToken }),
     dbPath: path.resolve(dir, env.RELAY_DB ?? path.basename(file).replace(/(\.config)?\.json$/, '.db')),
   }
 }

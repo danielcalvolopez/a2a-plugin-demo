@@ -11,7 +11,7 @@ export function agentEnv(config: Config, id: PartyId, env: NodeJS.ProcessEnv): R
   const other = config.parties[id === 'a' ? 'b' : 'a']
   const out: Record<string, string> = {}
   for (const name of ['PATH', 'HOME', ...p.env]) {
-    if (name === 'ADMIN_TOKEN' || name === other.tokenVar) continue
+    if (name === 'ADMIN_TOKEN' || name === 'OBSERVER_TOKEN' || name === other.tokenVar) continue
     const value = env[name]
     if (value !== undefined) out[name] = value
   }

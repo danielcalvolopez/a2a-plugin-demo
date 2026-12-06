@@ -39,6 +39,7 @@ export interface Config {
   limits: Limits
   port: number
   adminToken: string
+  observerToken?: string
   dbPath: string
 }
 
@@ -79,6 +80,16 @@ export interface ThreadView {
   your_turn: boolean
   closed: boolean
   last_message_id: number | null
+}
+
+export interface ObserverState {
+  thread: { id: number; from: PartyId; text: string; done: boolean; created_at: string }[]
+  closed: boolean
+  turn: PartyId | null
+  paused: boolean
+  running: PartyId[]
+  events: RelayEvent[]
+  parties: Record<PartyId, { label: string; vendor: string }>
 }
 
 export interface App {

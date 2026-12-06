@@ -1,0 +1,14 @@
+{
+  "name": "a2a-relay-demo",
+  "description": "Local marketplace for the agent relay demo plugin.",
+  "owner": {
+    "name": "a2a-relay-demo"
+  },
+  "plugins": [
+    {
+      "name": "a2a-relay",
+      "source": "./plugins/a2a-relay",
+      "description": "Read-only view of the local agent relay demo from your own Claude Code."
+    }
+  ]
+}

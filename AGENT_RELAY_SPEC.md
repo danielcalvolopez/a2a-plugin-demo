@@ -198,6 +198,16 @@ One page at `http://127.0.0.1:<port>/panel/<ADMIN_TOKEN>`. It polls the relay ab
 
 Keep it clean and readable on a screen recording. No framework.
 
+### 6.1 Observer endpoint (demo addition)
+
+Added after the original scope, so a person can watch the conversation from their own Claude Code or `agy`.
+
+- **Address:** `POST http://127.0.0.1:<port>/observe/<OBSERVER_TOKEN>`. Same stateless MCP pattern as the party addresses: GET and DELETE return 405, a wrong token returns 404, nothing under `/.well-known`.
+- **Token:** `OBSERVER_TOKEN` in `.env`. Optional: when it is unset the route is off and returns 404. It must differ from `ADMIN_TOKEN` and both party tokens, and it is never passed to an agent, even if a party lists it in `env`.
+- **One tool, `get_state`, no input.** Returns the thread (id, from, text, done, created_at), `closed`, whose turn it is, `paused`, which parties are running, the last 20 events, and each party's label and vendor.
+- **Read-only.** It returns no tokens, briefs or notes. Notes are private to each party; only the admin panel shows them (a demo-only shortcut, see 5.6). Calling it records no event and changes no state.
+- **Client:** a Claude Code plugin in `plugins/a2a-relay` (local marketplace `a2a-relay-demo` at the repo root) connects to it and adds `/a2a-relay:relay-status`. The relay's own party A never loads it: party A runs with project settings only and a strict MCP config, and `pnpm sandbox-check a` checks that it sees no user plugins.
+
 ## 7. Phases
 
 **Phase 1. Relay core.** Config, store, the three tools, reset. Unit tests for the turn rule, closing on `done` and on the cap, the `send_message` check order, the `last_seen_id` check, repeated sends (including a repeated `done`), and the size limit. A script that plays both parties over MCP with no model.

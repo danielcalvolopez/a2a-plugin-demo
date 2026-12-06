@@ -58,6 +58,15 @@ test('throws on missing ADMIN_TOKEN', () =>
 test('throws when both parties share a token', () =>
   assert.throws(() => loadConfig(file, { PARTY_A_TOKEN: 'x', PARTY_B_TOKEN: 'x', ADMIN_TOKEN: 'adm' }), /distinct/))
 
+test('OBSERVER_TOKEN is optional and must be distinct', () => {
+  const env = { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' }
+  assert.equal(loadConfig(file, env).observerToken, undefined)
+  assert.equal(loadConfig(file, { ...env, OBSERVER_TOKEN: 'obs' }).observerToken, 'obs')
+  for (const clash of ['ta', 'tb', 'adm']) {
+    assert.throws(() => loadConfig(file, { ...env, OBSERVER_TOKEN: clash }), /OBSERVER_TOKEN must be distinct/)
+  }
+})
+
 test('throws when a command has no {prompt}', () => {
   write(['agent', '-p', 'hello'])
   assert.throws(() => loadConfig(file, { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' }), /\{prompt\}/)

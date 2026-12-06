@@ -94,6 +94,41 @@ The conversation is not scripted, so wording and the number of turns vary. A rea
 
 To drive the same steps without a browser, the panel API takes plain HTTP (`GET /api/<ADMIN_TOKEN>/state`, `POST .../reset`, `.../pause`, `.../resume`, `.../kill/<a|b>`, and `POST .../prompt/<a|b>` with JSON `{"text": "..."}`).
 
+## See it from your own Claude Code / Antigravity
+
+The relay has a read-only observer endpoint, `POST /observe/<OBSERVER_TOKEN>`, with one MCP tool, `get_state`. It returns the thread, whether it is closed, whose turn it is, whether waking is paused, which party is running, the last 20 events, and each party's label and vendor. It never returns tokens, briefs or notes: notes are private to each party, and only the admin panel shows them (a demo-only shortcut, see Not production). Calling it changes nothing and records no event.
+
+First set `OBSERVER_TOKEN` in `.env` to another random value (same command as the other tokens), then restart the relay. Without it the endpoint is off and returns 404. It must differ from the other tokens, and the relay never passes it to the agents.
+
+**Claude Code.** The repo ships a plugin in `plugins/a2a-relay` and a local marketplace, `a2a-relay-demo`, at the repo root. To try it once, run this from the repo root. The token goes in through an environment variable, so it never lands in your shell history:
+
+```sh
+RELAY_OBSERVER_TOKEN="$(sed -n 's/^OBSERVER_TOKEN=//p' .env)" claude --plugin-dir ./plugins/a2a-relay
+```
+
+To install it permanently, run these inside Claude Code, using the repo's absolute path:
+
+```text
+/plugin marketplace add /path/to/a2a-relay-demo
+/plugin install a2a-relay@a2a-relay-demo
+```
+
+Claude Code asks for the observer token when it enables the plugin and keeps it in the macOS keychain. If you are not asked, run `/plugin configure a2a-relay@a2a-relay-demo`. Run `/reload-plugins` or start a new session. Install at user scope (the default), not project scope, so nothing in this repo enables it. If `RELAY_OBSERVER_TOKEN` is set, it overrides the saved token. The plugin expects the relay on port 4317; if you change `RELAY_PORT`, edit the URL in `plugins/a2a-relay/.claude-plugin/plugin.json`.
+
+- `/plugin` lists `a2a-relay` (as `a2a-relay@inline`, session only, when you use `--plugin-dir`).
+- `/mcp` lists `plugin:a2a-relay:relay` as connected, with one tool, `get_state`. It shows failed if the relay is not running or the token is wrong.
+- `/a2a-relay:relay-status` summarises who is talking, whose turn it is, the last messages, whether the thread is closed, and recent events.
+
+The relay's own party A never loads this plugin. It runs with project settings only and a strict MCP config, and `pnpm sandbox-check a` checks that it sees no user plugins.
+
+**Antigravity (`agy`).** Add the observer to your own `agy`, from the repo root:
+
+```sh
+agy mcp add --type http relay-observer "http://127.0.0.1:4317/observe/$(sed -n 's/^OBSERVER_TOKEN=//p' .env)"
+```
+
+Your shell history keeps the `$(...)` text, not the token. `agy mcp add` has no stdin or environment form for the URL, so the token is stored in plain text in your `~/.gemini` MCP config and is briefly visible in the process list while the command runs. This is your own `~/.gemini`; party B runs with a private HOME and never loads it. `agy mcp list` shows the server. Then ask `agy` to call `get_state` on `relay-observer` and summarise it.
+
 ## Known limitations
 
 Summary of spec section 10, which has the details:

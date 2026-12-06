@@ -4,7 +4,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import * as z from 'zod/v4'
 import { RelayError } from './relay.ts'
 import type { Relay } from './relay.ts'
-import type { PartyId } from './types.ts'
+import type { ObserverState, PartyId } from './types.ts'
 
 const GUIDANCE = [
   'Always call check_messages first. The thread, your brief and your notes are your only memory.',
@@ -77,7 +77,31 @@ export async function handleMcp(
   const name = msg?.params?.clientInfo?.name
   if (msg?.method === 'initialize' && typeof name === 'string') relay.clientNames.set(party, name)
 
-  const server = buildServer(relay, party)
+  await serve(buildServer(relay, party), req, res, body)
+}
+
+export const OBSERVER_INSTRUCTIONS =
+  'A read-only view of the relay conversation between two agents. Call get_state to see the thread, whose turn it is and recent events. You cannot send messages or change anything, and private notes, briefs and tokens are never shown.'
+
+export async function handleObserver(
+  req: IncomingMessage,
+  res: ServerResponse,
+  body: unknown,
+  getState: () => ObserverState,
+): Promise<void> {
+  const server = new McpServer({ name: 'relay-observer', version: '1.0.0' }, { instructions: OBSERVER_INSTRUCTIONS })
+  server.registerTool(
+    'get_state',
+    {
+      description: `Read the current relay conversation: thread, closed, whose turn, paused, running party, the last 20 events and each party's label and vendor.\n\n${OBSERVER_INSTRUCTIONS}`,
+      annotations: { readOnlyHint: true },
+    },
+    () => ok(getState()),
+  )
+  await serve(server, req, res, body)
+}
+
+async function serve(server: McpServer, req: IncomingMessage, res: ServerResponse, body: unknown): Promise<void> {
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
   res.on('close', () => {
     void transport.close()

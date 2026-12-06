@@ -3,17 +3,19 @@ import http from 'node:http'
 import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { handleMcp } from './mcp.ts'
+import { handleMcp, handleObserver } from './mcp.ts'
 import { Relay } from './relay.ts'
 import { Store } from './store.ts'
 import { Waker } from './waker.ts'
-import type { App, Config, PartyId } from './types.ts'
+import type { App, Config, ObserverState, PartyId } from './types.ts'
 
 const send = (res: ServerResponse, status: number, text = '') => {
   res.writeHead(status, { 'content-type': 'text/plain' }).end(text)
 }
 
 const PANEL_PATH = path.resolve(import.meta.dirname, '../public/panel.html')
+
+const pick = ({ label, vendor }: { label: string; vendor: string }) => ({ label, vendor })
 
 const sendJson = (res: ServerResponse, body: unknown) => {
   res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body))
@@ -45,6 +47,17 @@ export async function startServer(config: Config): Promise<App> {
     ),
     messages: store.messages(),
     events: store.events(),
+  })
+
+  // Read-only: no tokens, briefs or notes, and no events recorded.
+  const observerState = (): ObserverState => ({
+    thread: store.messages().map(({ id, sender, text, done, created_at }) => ({ id, from: sender, text, done, created_at })),
+    closed: relay.isClosed(),
+    turn: relay.whoseTurn(),
+    paused: waker.paused,
+    running: partyIds.filter((p) => waker.isRunning(p)),
+    events: store.events().slice(-20),
+    parties: { a: pick(config.parties.a), b: pick(config.parties.b) },
   })
 
   const actions: Record<string, () => void> = {
@@ -98,8 +111,10 @@ export async function startServer(config: Config): Promise<App> {
     try {
       const segments = new URL(req.url ?? '/', 'http://localhost').pathname.split('/')
       if (await handlePanel(req, res, segments)) return
-      const party = segments.length === 3 && segments[1] === 'mcp' ? relay.partyForToken(segments[2]) : null
-      if (!party) return send(res, 404, 'Not found')
+      const [, root, token] = segments
+      const party = segments.length === 3 && root === 'mcp' ? relay.partyForToken(token) : null
+      const isObserver = segments.length === 3 && root === 'observe' && !!config.observerToken && token === config.observerToken
+      if (!party && !isObserver) return send(res, 404, 'Not found')
       if (req.method !== 'POST') return send(res, 405, 'Method not allowed')
 
       let body: unknown
@@ -108,7 +123,8 @@ export async function startServer(config: Config): Promise<App> {
       } catch {
         return send(res, 400, 'Invalid JSON')
       }
-      await handleMcp(req, res, body, relay, party)
+      if (party) await handleMcp(req, res, body, relay, party)
+      else await handleObserver(req, res, body, observerState)
     } catch (err) {
       console.error('Request failed:', err)
       if (!res.headersSent) send(res, 500, 'Internal server error')
