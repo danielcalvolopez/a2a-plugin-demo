@@ -14,7 +14,8 @@ if (sleepMatch) {
   process.exit(0)
 }
 
-const url = JSON.parse(fs.readFileSync('mcp.json', 'utf8')).mcpServers.relay.url as string
+const relayConfig = JSON.parse(fs.readFileSync(fs.existsSync('mcp.json') ? 'mcp.json' : '.agents/mcp_config.json', 'utf8')).mcpServers.relay
+const url = (relayConfig.url ?? relayConfig.serverUrl) as string
 const client = new Client({ name: `fake-${mode}`, version: '1.0.0' })
 await client.connect(new StreamableHTTPClientTransport(new URL(url)))
 const call = async (name: string, args: Record<string, unknown> = {}) => {
