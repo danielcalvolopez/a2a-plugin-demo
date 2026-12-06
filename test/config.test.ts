@@ -62,3 +62,24 @@ test('throws when a command has no {prompt}', () => {
   write(['agent', '-p', 'hello'])
   assert.throws(() => loadConfig(file, { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' }), /\{prompt\}/)
 })
+
+test('db defaults to a name derived from the config file', () => {
+  const env = { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' }
+  write(['agent', '-p', '{prompt}'])
+  const fake = path.join(dir, 'relay.fake.config.json')
+  fs.copyFileSync(file, fake)
+  assert.equal(loadConfig(fake, env).dbPath, path.join(dir, 'relay.fake.db'))
+  assert.equal(loadConfig(file, { ...env, RELAY_DB: 'x.db' }).dbPath, path.join(dir, 'x.db'))
+})
+
+test('shipped configs point at agent folders that hold an MCP template', () => {
+  const env = { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' }
+  const root = path.resolve(import.meta.dirname, '..')
+  for (const name of ['relay.config.json', 'relay.fake.config.json']) {
+    const config = loadConfig(path.join(root, name), env)
+    for (const [id, p] of Object.entries(config.parties)) {
+      const hasTemplate = ['mcp.template.json', '.agents/mcp_config.template.json'].some((t) => fs.existsSync(path.join(p.cwd, t)))
+      assert.ok(hasTemplate, `${name} party ${id}: no MCP template in ${p.cwd}`)
+    }
+  }
+})

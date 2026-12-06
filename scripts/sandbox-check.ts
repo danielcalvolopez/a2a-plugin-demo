@@ -90,7 +90,7 @@ try {
   const code = await new Promise<number | null>((resolve) => {
     const child = spawn(cmd, args, {
       cwd: party.cwd,
-      env: agentEnv(party, process.env),
+      env: agentEnv(config, id, process.env),
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,

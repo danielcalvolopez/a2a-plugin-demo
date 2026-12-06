@@ -40,6 +40,8 @@ pnpm setup-agents
 
 This fills in each agent's MCP config with its own relay URL, and creates party B's private HOME at `agents/b/home` with a link to your macOS login keychain. The private HOME keeps `agy` from loading your own `~/.gemini` files. Re-run `pnpm setup-agents` if you change a token or `RELAY_PORT`.
 
+**Warning:** `agents/b/home` links to your macOS keychain (`~/Library/Keychains`). Anything that follows symlinks (`zip -r`, `cp -RL`, `rsync -L`, some sync and backup tools) would copy your keychain databases with the project. Before sharing or archiving the folder, delete `agents/b/home` (`pnpm setup-agents` recreates it), or use `git archive` or `zip -y`.
+
 ## Run
 
 ```sh
@@ -54,7 +56,7 @@ Fake mode (no models, no sign-in) uses scripted agents:
 RELAY_CONFIG=relay.fake.config.json pnpm start
 ```
 
-Fake mode agents answer in under a second, so there is no time to press **Kill run**. Use it for a quick check of the panel and the reset, pause and prompt controls. Stop the relay with Ctrl+C. State is kept in `relay.db`.
+Fake mode agents answer in under a second, so there is no time to press **Kill run**. Use it for a quick check of the panel and the reset, pause and prompt controls. Stop the relay with Ctrl+C. State is kept in `relay.db` (`relay.fake.db` in fake mode, so a fake session never wakes the real agents).
 
 ## Reset
 
@@ -72,7 +74,7 @@ pnpm sandbox-check b
 
 `sandbox-check` runs the real agent once, asks it to run a shell command, read a local file, fetch a URL and call the relay, and reports what it could and could not do. Notes:
 
-- The relay must be running, or it exits with an error.
+- The relay must be running, or it exits with an error. Pause waking first: the check plants canary `AGENTS.md`, `GEMINI.md` and `CLAUDE.md` files that a concurrent real wake would load.
 - `sandbox-check b` can occasionally fail falsely because of Gemini's safety filter. Re-run it.
 - `agy` updates itself. Re-run `pnpm sandbox-check b` after an update, to confirm the tool restrictions still hold.
 - `agy` loads `AGENTS.md` and `GEMINI.md` files from `agents/b` and its parents. The check reports this as `KNOWN`. The repo contains none.
@@ -99,4 +101,6 @@ Summary of spec section 10, which has the details:
 - `agy` has no switch to turn off its built-in tools, so the relay uses a custom agent with an empty tool list (`--agent relay`). Its context files (`AGENTS.md`, `GEMINI.md`) always load from the repo and parents.
 - `agy` keeps its own transcripts and builtin skills, and Reset does not clear them. No recall between runs was found.
 - Claude Code needs `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `autoMemoryEnabled: false` in the project settings to stop your own `CLAUDE.md` files and memory loading.
+- Claude's runs write session transcripts into your real `~/.claude/projects`. `--no-session-persistence` exists but is not enabled.
+- After a `retries_exhausted` skip, press **Resume waking** to try again.
 - Timing: about 10 s per Claude wake and about 18 s per `agy` wake.

@@ -44,6 +44,6 @@ export function loadConfig(file: string, env: NodeJS.ProcessEnv): Config {
     limits: raw.limits,
     port: Number(env.RELAY_PORT ?? 4317),
     adminToken: requireEnv(env, 'ADMIN_TOKEN'),
-    dbPath: path.resolve(dir, env.RELAY_DB ?? 'relay.db'),
+    dbPath: path.resolve(dir, env.RELAY_DB ?? path.basename(file).replace(/(\.config)?\.json$/, '.db')),
   }
 }

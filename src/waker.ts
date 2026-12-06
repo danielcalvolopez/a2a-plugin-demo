@@ -6,10 +6,12 @@ import type { Config, PartyConfig, PartyId, Run } from './types.ts'
 
 export const WAKE_PROMPT = 'Check the relay. If it is your turn, reply. Then save your notes.'
 
-export function agentEnv(p: PartyConfig, env: NodeJS.ProcessEnv): Record<string, string> {
+export function agentEnv(config: Config, id: PartyId, env: NodeJS.ProcessEnv): Record<string, string> {
+  const p = config.parties[id]
+  const other = config.parties[id === 'a' ? 'b' : 'a']
   const out: Record<string, string> = {}
   for (const name of ['PATH', 'HOME', ...p.env]) {
-    if (name === 'ADMIN_TOKEN' || (name.endsWith('_TOKEN') && name !== p.tokenVar)) continue
+    if (name === 'ADMIN_TOKEN' || name === other.tokenVar) continue
     const value = env[name]
     if (value !== undefined) out[name] = value
   }
@@ -91,7 +93,7 @@ export class Waker {
     try {
       child = spawn(cmd, args, {
         cwd: party.cwd,
-        env: agentEnv(party, this.env),
+        env: agentEnv(this.config, p, this.env),
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
         shell: false,

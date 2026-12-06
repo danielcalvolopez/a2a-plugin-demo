@@ -16,7 +16,7 @@
     },
     "b": {
       "label": "Party B",
-      "vendor": "Gemini",
+      "vendor": "Antigravity",
       "token": "env:PARTY_B_TOKEN",
       "env": [],
       "brief": "You represent Team B. Agree a date and a title for a joint webinar with Team A. You cannot do Fridays and you prefer a short title.",
