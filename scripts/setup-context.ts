@@ -29,6 +29,7 @@ const exists = (() => {
 })()
 if (!exists) run('gh', ['repo', 'create', repo, '--private', '--description', `Negotiation context for the ${role} agent`], ROOT)
 if (!fs.existsSync(dir)) run('gh', ['repo', 'clone', repo, dir], ROOT)
+else if (exists) run('git', ['pull', '--rebase', '-q', 'origin', 'main'])
 
 for (const file of ['CLAUDE.md', 'AGENTS.md', '.gitignore']) fs.copyFileSync(path.join(template, file), path.join(dir, file))
 const roleDir = path.join(template, role)
