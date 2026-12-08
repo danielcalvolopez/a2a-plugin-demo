@@ -1,15 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Config, Limits, PartyConfig, PartyId } from './types.ts'
-
-type RawParty = Omit<PartyConfig, 'tokenVar'>
-
-interface RawConfig {
-  parties: Record<PartyId, RawParty>
-  limits: Limits
-}
-
-const PARTY_IDS: PartyId[] = ['a', 'b']
+import type { Config } from './types.ts'
 
 function requireEnv(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]
@@ -17,39 +8,29 @@ function requireEnv(env: NodeJS.ProcessEnv, name: string): string {
   return value
 }
 
-function loadParty(id: PartyId, raw: RawParty, dir: string, env: NodeJS.ProcessEnv): PartyConfig {
-  if (!raw.token.startsWith('env:')) {
-    throw new Error(`Party ${id}: token must use the env:NAME form`)
+// Replaces every "env:NAME" string, at any depth, with env[NAME].
+function resolveEnv(value: unknown, env: NodeJS.ProcessEnv): unknown {
+  if (typeof value === 'string') return value.startsWith('env:') ? requireEnv(env, value.slice(4)) : value
+  if (Array.isArray(value)) return value.map((v) => resolveEnv(v, env))
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolveEnv(v, env)]))
   }
-  if (!raw.command.some((arg) => arg.includes('{prompt}'))) {
-    throw new Error(`Party ${id}: command must contain {prompt}`)
-  }
-  const tokenVar = raw.token.slice('env:'.length)
-  return {
-    ...raw,
-    token: requireEnv(env, tokenVar),
-    tokenVar,
-    cwd: path.resolve(dir, raw.cwd),
-    ...(raw.home && { home: path.resolve(dir, raw.home) }),
-  }
+  return value
 }
 
 export function loadConfig(file: string, env: NodeJS.ProcessEnv): Config {
   const dir = path.dirname(path.resolve(file))
-  const raw: RawConfig = JSON.parse(fs.readFileSync(file, 'utf8'))
-  const [a, b] = PARTY_IDS.map((id) => loadParty(id, raw.parties[id], dir, env))
-  if (a.token === b.token) throw new Error('Party tokens must be distinct')
+  const raw = resolveEnv(JSON.parse(fs.readFileSync(file, 'utf8')), env) as Pick<Config, 'parties' | 'limits'>
+  if (raw.parties.a.token === raw.parties.b.token) throw new Error('Party tokens must be distinct')
   const adminToken = requireEnv(env, 'ADMIN_TOKEN')
-  const observerToken = env.OBSERVER_TOKEN || undefined
-  if (observerToken && [a.token, b.token, adminToken].includes(observerToken)) {
-    throw new Error('OBSERVER_TOKEN must be distinct from ADMIN_TOKEN and the party tokens')
+  if ([raw.parties.a.token, raw.parties.b.token].includes(adminToken)) {
+    throw new Error('ADMIN_TOKEN must be distinct from the party tokens')
   }
   return {
-    parties: { a, b },
+    parties: raw.parties,
     limits: raw.limits,
-    port: Number(env.RELAY_PORT ?? 4317),
+    port: Number(env.MARKET_PORT ?? 4317),
     adminToken,
-    ...(observerToken && { observerToken }),
-    dbPath: path.resolve(dir, env.RELAY_DB ?? path.basename(file).replace(/(\.config)?\.json$/, '.db')),
+    dbPath: path.resolve(dir, env.MARKET_DB ?? 'marketplace.db'),
   }
 }

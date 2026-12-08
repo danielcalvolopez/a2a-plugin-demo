@@ -6,9 +6,7 @@
     "start": "node src/main.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "play": "node scripts/play.ts",
-    "setup-agents": "node scripts/setup-agents.ts",
-    "sandbox-check": "node scripts/sandbox-check.ts"
+    "play": "node scripts/play.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

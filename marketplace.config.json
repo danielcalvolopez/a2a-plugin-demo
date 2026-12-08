@@ -1,0 +1,17 @@
+{
+  "parties": {
+    "a": {
+      "label": "Buyer (Northgate Design)",
+      "vendor": "Claude",
+      "token": "env:PARTY_A_TOKEN",
+      "wake": { "kind": "claude-task", "url": "env:A_WAKE_URL", "token": "env:A_WAKE_TOKEN" }
+    },
+    "b": {
+      "label": "Seller (Brightside Refurb)",
+      "vendor": "Codex",
+      "token": "env:PARTY_B_TOKEN",
+      "wake": { "kind": "github-dispatch", "repo": "danielcalvolopez/poc-seller-context", "token": "env:B_WAKE_TOKEN" }
+    }
+  },
+  "limits": { "maxMoves": 8, "noteMaxChars": 1000, "leaseSeconds": 600, "wakeTimeoutSeconds": 600, "maxWakeAttempts": 3, "maxWakesPerHour": 20 }
+}

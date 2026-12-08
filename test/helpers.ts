@@ -1,31 +1,29 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import type { App, Config, Limits } from '../src/types.ts'
+import type { Config, Limits } from '../src/types.ts'
 
 type Overrides = Partial<Omit<Config, 'limits'>> & { limits?: Partial<Limits> }
 
+export const DEFAULT_LIMITS: Limits = {
+  maxMoves: 8,
+  noteMaxChars: 1000,
+  leaseSeconds: 600,
+  wakeTimeoutSeconds: 600,
+  maxWakeAttempts: 3,
+  maxWakesPerHour: 20,
+}
+
 export function testConfig(overrides: Overrides = {}): Config {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-test-'))
-  const party = (n: 'A' | 'B') => ({
-    label: `Party ${n}`,
-    vendor: 'Test',
-    token: `t${n.toLowerCase()}`,
-    tokenVar: `PARTY_${n}_TOKEN`,
-    env: [],
-    brief: `brief for ${n}`,
-    cwd: tmp,
-    command: ['agent', '{prompt}'],
-  })
   return {
-    parties: { a: party('A'), b: party('B') },
+    parties: {
+      a: { label: 'Buyer', vendor: 'Claude', token: 'ta', wake: { kind: 'none' } },
+      b: { label: 'Seller', vendor: 'Codex', token: 'tb', wake: { kind: 'none' } },
+    },
     port: 0,
     adminToken: 'adm',
     dbPath: ':memory:',
     ...overrides,
-    limits: { maxMessages: 8, maxMessageChars: 2000, wakeTimeoutSeconds: 120, maxWakeRetries: 2, ...overrides.limits },
+    limits: { ...DEFAULT_LIMITS, ...overrides.limits },
   }
 }
 
@@ -47,25 +45,5 @@ export async function waitFor(fn: () => boolean, ms = 5000): Promise<void> {
   while (!fn()) {
     if (Date.now() > end) throw new Error('waitFor timed out')
     await new Promise((r) => setTimeout(r, 20))
-  }
-}
-
-const FAKE_AGENT = path.resolve(import.meta.dirname, '../scripts/fake-agent.ts')
-
-export function fakeConfig(modeA: string, modeB: string, limits: Partial<Limits> = {}): Config {
-  const config = testConfig({ limits })
-  for (const [id, mode] of [['a', modeA], ['b', modeB]] as const) {
-    const p = config.parties[id]
-    p.cwd = fs.mkdtempSync(path.join(os.tmpdir(), `relay-agent-${id}-`))
-    p.env = ['FAKE_VENDOR_KEY']
-    p.command = [process.execPath, FAKE_AGENT, mode, '{prompt}']
-  }
-  return config
-}
-
-export function writeMcpJson(app: App): void {
-  for (const p of Object.values(app.waker.config.parties)) {
-    const mcp = { mcpServers: { relay: { type: 'http', url: `${app.url}/mcp/${p.token}` } } }
-    fs.writeFileSync(path.join(p.cwd, 'mcp.json'), JSON.stringify(mcp))
   }
 }
