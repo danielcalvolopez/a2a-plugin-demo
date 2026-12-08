@@ -61,7 +61,7 @@
 ## File Structure
 
 ```
-src/types.ts        PartyId, Terms, Move, Negotiation, events, Config, App
+src/types.ts        PartyId, Terms, Move, Negotiation, events, Config
 src/config.ts       loadConfig(file, env)
 src/store.ts        SQLite: negotiations, moves, events
 src/market.ts       Market: open/send/inbox/ack rules, MarketError
