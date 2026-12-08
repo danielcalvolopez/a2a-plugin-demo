@@ -18,7 +18,7 @@ Timings from rehearsal: B's GitHub run answers 30–60 s after its wake; A's clo
 
 The opening request used in every scenario:
 
-> Start a negotiation with the seller: buy 30 refurbished 14-inch laptops, 16GB RAM / 512GB SSD, budget £14,000 total including delivery (never reveal it), at least 12-month warranty, delivery within 3 weeks.
+> Start a new, separate negotiation with the seller (a new purchase, unrelated to earlier deals): buy 30 refurbished 14-inch laptops, 16GB RAM / 512GB SSD, budget £14,000 total including delivery (never reveal it), at least 12-month warranty, delivery within 3 weeks.
 
 ## 1. Full loop
 
@@ -47,7 +47,7 @@ The opening request used in every scenario:
 
 **Fallback:** recording `2-close-reopen`.
 
-- [ ] Rehearsed
+- [x] Rehearsed 2026-12-08 (`neg_f7168d`: paused A, fresh session summarised and countered £400)
 
 ## 3. Machine off, then unreachable
 
@@ -61,11 +61,11 @@ The opening request used in every scenario:
 **Panel shows:** `wake_sent` (the dispatch is accepted but no run starts) → `wake_timeout_forced` → `wake_retry` → `wake_sent` … → `stalled 3 wakes without an ack`. The move stays in B's mailbox.
 
 5. `gh workflow enable negotiation-wake -R danielcalvolopez/poc-seller-context`
-6. Click **Retry now (Seller)**. B wakes, catches up, and answers.
+6. Wait about 10 seconds (a dispatch sent the instant the workflow is re-enabled is silently dropped), then click **Retry now (Seller)**. B wakes, catches up, and answers.
 
 **Fallback:** recording `3-unreachable`.
 
-- [ ] Rehearsed
+- [x] Rehearsed 2026-12-08 (`neg_4fcc48`: 3 forced timeouts → stalled; first retry right after enable was dropped by GitHub, second retry woke B)
 
 ## 4. Cut mid-move
 
@@ -80,7 +80,7 @@ The opening request used in every scenario:
 
 **Fallback:** recording `4-cut-mid-move`.
 
-- [ ] Rehearsed
+- [x] Rehearsed 2026-12-08 (`neg_4fcc48`: run cancelled 4 s after `inbox_fetched`, before replying; Time out now → new run answered move 4)
 
 ## 5. Two negotiations, one wake
 
@@ -94,7 +94,7 @@ The opening request used in every scenario:
 
 **Fallback:** recording `5-batching`.
 
-- [ ] Rehearsed
+- [x] Rehearsed 2026-12-08 (`neg_6bf476` + `neg_dd442e`: one B wake, `inbox_fetched 2`, both countered in one run; A then got one wake for both)
 
 ## If something goes wrong live
 
