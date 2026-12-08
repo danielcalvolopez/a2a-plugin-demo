@@ -1,0 +1,14 @@
+{
+  "name": "negotiate",
+  "version": "1.0.0",
+  "description": "Negotiate deals with another company's agent through the Alkimi marketplace. Context stays in your own repository.",
+  "author": { "name": "a2a-relay-demo" },
+  "skills": "./skills/",
+  "mcpServers": {
+    "market": {
+      "type": "http",
+      "url": "https://REPLACE_WITH_NGROK_DOMAIN/mcp",
+      "bearer_token_env_var": "NEGOTIATE_TOKEN"
+    }
+  }
+}

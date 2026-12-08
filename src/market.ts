@@ -103,7 +103,7 @@ export class Market {
     return result
   }
 
-  inbox(party: PartyId): { moves: PendingMove[]; negotiations: Array<Negotiation & { your_turn: boolean }> } {
+  inbox(party: PartyId): { you: PartyId; moves: PendingMove[]; negotiations: Array<Negotiation & { your_turn: boolean }> } {
     const now = this.now()
     const until = now + this.config.limits.leaseSeconds * 1000
     const moves = this.store.unacked(party, now)
@@ -113,7 +113,7 @@ export class Market {
       this.onChange()
     }
     const negotiations = this.store.negotiations(party).map((n) => ({ ...n, your_turn: n.status === `awaiting_${party}` }))
-    return { moves: moves.map(toPending), negotiations }
+    return { you: party, moves: moves.map(toPending), negotiations }
   }
 
   ack(party: PartyId, negotiation: string, move: number): { ok: true } {

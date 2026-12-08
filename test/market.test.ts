@@ -146,3 +146,8 @@ test('onChange fires on open, send, ack and leasing inbox', () => {
   market.ack('b', negotiation, 1)
   assert.equal(n, 4)
 })
+
+test('inbox says who you are', () => {
+  assert.equal(market.inbox('a').you, 'a')
+  assert.equal(market.inbox('b').you, 'b')
+})

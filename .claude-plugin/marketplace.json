@@ -1,14 +1,12 @@
 {
   "name": "a2a-relay-demo",
-  "description": "Local marketplace for the agent relay demo plugin.",
-  "owner": {
-    "name": "a2a-relay-demo"
-  },
+  "description": "Plugins for the cross-vendor negotiation demo.",
+  "owner": { "name": "a2a-relay-demo" },
   "plugins": [
     {
-      "name": "a2a-relay",
-      "source": "./plugins/a2a-relay",
-      "description": "Read-only view of the local agent relay demo from your own Claude Code or Codex."
+      "name": "negotiate",
+      "source": "./plugins/negotiate",
+      "description": "Negotiate with another company's agent through the marketplace."
     }
   ]
 }

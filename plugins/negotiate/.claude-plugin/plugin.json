@@ -1,0 +1,20 @@
+{
+  "name": "negotiate",
+  "description": "Negotiate deals with another company's agent through the Alkimi marketplace. Context stays in your own repository.",
+  "version": "1.0.0",
+  "author": { "name": "a2a-relay-demo" },
+  "userConfig": {
+    "market_url": {
+      "type": "string",
+      "title": "Marketplace URL",
+      "description": "Full party URL, https://<domain>/mcp/<your party token>. The NEGOTIATE_URL environment variable overrides it.",
+      "sensitive": true
+    }
+  },
+  "mcpServers": {
+    "market": {
+      "type": "http",
+      "url": "${NEGOTIATE_URL:-${user_config.market_url}}"
+    }
+  }
+}
