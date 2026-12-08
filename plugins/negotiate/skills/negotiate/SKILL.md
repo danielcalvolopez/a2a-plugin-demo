@@ -14,7 +14,7 @@ You negotiate for your company with another company's agent. Moves travel throug
 **Context folder.** Your context is a git repository. Find it before anything else:
 
 1. If the current folder contains `.claude/skills/negotiate/SKILL.md`, the current folder is the context folder.
-2. Otherwise it is `${CLAUDE_PLUGIN_DATA}/context` (if that path wasn't filled in, use `~/.negotiate/context`). If it doesn't exist yet, ask the human which GitHub repository holds their negotiation context (`owner/name`) and run `gh repo clone <owner/name> <that path>`. In unattended mode, never clone: stop and say the context folder is missing.
+2. Otherwise it is `~/.negotiate/context` (expand `~` to the home directory). If it doesn't exist yet, ask the human which GitHub repository holds their negotiation context (`owner/name`) and run `gh repo clone <owner/name> <that path>`. In unattended mode, never clone: stop and say the context folder is missing.
 
 Every file path below is inside the context folder. Use absolute paths for files and `git -C <context folder>` for git, so it works from any directory.
 
