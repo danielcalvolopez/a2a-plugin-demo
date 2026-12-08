@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import http from 'node:http'
+import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { makeFire } from './fire.ts'
@@ -21,6 +23,13 @@ const send = (res: ServerResponse, status: number, text = '') => {
   res.writeHead(status, { 'content-type': 'text/plain' }).end(text)
 }
 
+const PANEL_PATH = path.resolve(import.meta.dirname, '../public/panel.html')
+const PARTIES: PartyId[] = ['a', 'b']
+
+const sendJson = (res: ServerResponse, body: unknown) => {
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body))
+}
+
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(chunk as Buffer)
@@ -34,9 +43,52 @@ export async function startServer(config: Config, fire: Fire = makeFire(config))
   const partyForToken = (token: string | undefined): PartyId | null =>
     !token ? null : token === config.parties.a.token ? 'a' : token === config.parties.b.token ? 'b' : null
 
+  // Everything the panel shows. Tokens and wake URLs never leave the server.
+  const state = () => ({
+    parties: Object.fromEntries(
+      PARTIES.map((p) => {
+        const { label, vendor, wake } = config.parties[p]
+        return [p, { label, vendor, wake: wake.kind, ...waker.state(p) }]
+      }),
+    ),
+    ...market.snapshot(),
+    events: store.events(200),
+  })
+
+  const controls: Record<string, (p: PartyId) => unknown> = {
+    pause: (p) => waker.pause(p),
+    resume: (p) => waker.resume(p),
+    timeout: (p) => waker.timeoutNow(p),
+    retry: (p) => waker.retryNow(p),
+  }
+
+  // Returns true when the request was a panel route.
+  async function handlePanel(req: IncomingMessage, res: ServerResponse, segments: string[]): Promise<boolean> {
+    const [, root, token, action, arg] = segments
+    if (root !== 'panel' && root !== 'api') return false
+    if (token !== config.adminToken) return send(res, 404, 'Not found'), true
+    const known =
+      root === 'panel'
+        ? segments.length === 3
+        : (segments.length === 4 && action === 'state') ||
+          (segments.length === 5 && Object.hasOwn(controls, action) && PARTIES.includes(arg as PartyId))
+    if (!known) return send(res, 404, 'Not found'), true
+    const expected = root === 'panel' || action === 'state' ? 'GET' : 'POST'
+    if (req.method !== expected) return send(res, 405, 'Method not allowed'), true
+
+    if (root === 'panel') res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(await readFile(PANEL_PATH))
+    else if (action === 'state') sendJson(res, state())
+    else {
+      await controls[action](arg as PartyId)
+      sendJson(res, { ok: true })
+    }
+    return true
+  }
+
   const server = http.createServer(async (req, res) => {
     try {
       const segments = new URL(req.url ?? '/', 'http://localhost').pathname.split('/')
+      if (await handlePanel(req, res, segments)) return
       const [, root, token] = segments
       if (root !== 'mcp' || segments.length > 3) return send(res, 404, 'Not found')
       const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1]

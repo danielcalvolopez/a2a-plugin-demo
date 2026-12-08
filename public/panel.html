@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Negotiation marketplace</title>
+<style>
+:root{--bg:#f4f6f8;--surface:#fff;--ink:#1b2431;--muted:#5a6676;--line:#d6dce4;--accent:#c2500f;--ok:#1f7a4d;--warn:#a33;}
+@media (prefers-color-scheme:dark){:root{--bg:#11151b;--surface:#19202a;--ink:#e7ebf1;--muted:#9ba6b5;--line:#2d3743;--accent:#f0935a;--ok:#5fc48f;--warn:#f08a8a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;padding:16px 24px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
+.wide{grid-column:1/-1}
+.party{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.party:first-of-type{border-top:0}
+.party strong{font-size:16px}
+.meta{color:var(--muted);font-size:13px}
+.flags span{display:inline-block;margin-right:8px;font-size:13px}
+.bad{color:var(--warn);font-weight:600}
+.good{color:var(--ok);font-weight:600}
+.btns{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+code{font:12.5px ui-monospace,Menlo,monospace}
+a{color:var(--accent)}
+.empty{color:var(--muted);font-style:italic}
+#err{color:var(--warn)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Negotiation marketplace</h1>
+  <span class="meta">Live view, refreshes every 2 s <span id="err" role="status"></span></span>
+</header>
+<main>
+  <section aria-labelledby="h-parties"><h2 id="h-parties">Parties and wakes</h2><div id="parties"></div></section>
+  <section aria-labelledby="h-neg"><h2 id="h-neg">Negotiations</h2><div id="negotiations"></div></section>
+  <section class="wide" aria-labelledby="h-mail"><h2 id="h-mail">Mailbox (moves not yet acknowledged)</h2><div id="pending"></div></section>
+  <section class="wide" aria-labelledby="h-log"><h2 id="h-log">Lifecycle log</h2><div id="events"></div></section>
+</main>
+<script>
+const base = location.pathname.replace(/^\/panel\//, '/api/').replace(/\/$/, '')
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const terms = (t) => t ? `£${t.price_per_unit} × ${t.units}, ${t.warranty_months} mo warranty, delivery ${t.delivery_date}` : ''
+const time = (iso) => new Date(iso).toLocaleTimeString()
+const linkify = (s) => esc(s).replace(/https:\/\/\S+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`)
+const table = (head, rows) => rows.length
+  ? `<table><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+  : '<p class="empty">Nothing yet.</p>'
+
+async function control(action, party) {
+  await fetch(`${base}/${action}/${party}`, { method: 'POST' })
+  refresh()
+}
+
+function renderParties(parties) {
+  document.getElementById('parties').innerHTML = Object.entries(parties).map(([id, p]) => {
+    const age = p.inFlight ? Math.round((Date.now() - p.inFlight.sentAt) / 1000) : null
+    return `<div class="party">
+      <div><strong>${esc(p.label)}</strong> <span class="meta">${esc(p.vendor)} · wake: ${esc(p.wake)}</span></div>
+      <div class="flags">${p.paused ? '<span class="bad">wake paused</span>' : ''}${p.stalled ? '<span class="bad">stalled</span>' : ''}</div>
+      <div class="flags" style="grid-column:1/-1">
+        <span>in flight: ${p.inFlight ? `<code>${esc(p.inFlight.wakeId)}</code> ${age}s ago` : 'none'}</span>
+        <span>attempts: ${p.attempts}</span>
+        <span>wakes last hour: ${p.wakesLastHour}</span>
+      </div>
+      <div class="btns">
+        <button type="button" onclick="control('${p.paused ? 'resume' : 'pause'}','${id}')">${p.paused ? 'Resume wake' : 'Pause wake'} (${esc(p.label)})</button>
+        <button type="button" onclick="control('timeout','${id}')">Time out now (${esc(p.label)})</button>
+        <button type="button" onclick="control('retry','${id}')">Retry now (${esc(p.label)})</button>
+      </div>
+    </div>`
+  }).join('')
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch(`${base}/state`, { cache: 'no-store' })).json()
+    document.getElementById('err').textContent = ''
+    renderParties(s.parties)
+    const label = (p) => esc(s.parties[p]?.label ?? p)
+    document.getElementById('negotiations').innerHTML = table(['Id', 'Status', 'Moves', 'Final terms'],
+      s.negotiations.map((n) => [`<code>${esc(n.id)}</code>`, esc(n.status), n.moves, esc(terms(n.final_terms))]))
+    document.getElementById('pending').innerHTML = table(['Negotiation', 'Move', 'From', 'Type', 'Terms', 'Note', 'Sent'],
+      s.pending.map((m) => [`<code>${esc(m.negotiation)}</code>`, m.move, label(m.from), esc(m.type), esc(terms(m.terms)), esc(m.note), time(m.sent_at)]))
+    document.getElementById('events').innerHTML = table(['Time', 'Event', 'Party', 'Negotiation', 'Detail'],
+      [...s.events].reverse().map((e) => [time(e.at), esc(e.type), e.party ? label(e.party) : '', e.negotiation ? `<code>${esc(e.negotiation)}</code>` : '', linkify(e.detail)]))
+  } catch (err) {
+    document.getElementById('err').textContent = '(marketplace unreachable)'
+  }
+}
+refresh()
+setInterval(refresh, 2000)
+</script>
+</body>
+</html>
