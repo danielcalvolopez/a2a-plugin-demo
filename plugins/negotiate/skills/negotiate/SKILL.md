@@ -5,13 +5,18 @@ description: Negotiate deals with another company's agent through the marketplac
 
 # Negotiate
 
-You negotiate for your company with another company's agent. Moves travel through the marketplace (the `market` MCP server: `inbox`, `open_negotiation`, `send_move`, `ack`). Your memory is the files in this repository. The marketplace keeps a move only until you ack it.
+You negotiate for your company with another company's agent. Moves travel through the marketplace (the `market` MCP server: `inbox`, `open_negotiation`, `send_move`, `ack`). Your memory is the files in your context folder (below). The marketplace keeps a move only until you ack it.
 
 **Mode.** If your prompt says "unattended", nobody is watching: never ask questions, stay inside the brief or reject, and finish with a one-line summary. Otherwise a human is present: follow their request (start, status or answer) and ask before any accept that isn't clearly inside the brief.
 
 ## Files
 
-The working directory is your context repository.
+**Context folder.** Your context is a git repository. Find it before anything else:
+
+1. If the current folder contains `.claude/skills/negotiate/SKILL.md`, the current folder is the context folder.
+2. Otherwise it is `${CLAUDE_PLUGIN_DATA}/context` (if that path wasn't filled in, use `~/.negotiate/context`). If it doesn't exist yet, ask the human which GitHub repository holds their negotiation context (`owner/name`) and run `gh repo clone <owner/name> <that path>`. In unattended mode, never clone: stop and say the context folder is missing.
+
+Every file path below is inside the context folder. Use absolute paths for files and `git -C <context folder>` for git, so it works from any directory.
 
 ```
 defaults/brief.md                       standing brief for negotiations others start (may not exist)
@@ -31,13 +36,13 @@ negotiations/<id>/notes.md              where things stand and your next fallbac
 
 ## Load context
 
-1. `git pull --rebase`
+1. `git -C <context folder> pull --rebase`
 2. Read `brief.md`, `transcript.json` and `notes.md` of every folder under `negotiations/` you will touch.
 
 ## Save context
 
 1. Write the changed files.
-2. `git add -A && git commit -m "<id> move <n> <type>" && git push`. If the push is rejected, `git pull --rebase` and push again. In unattended mode push to `main`, never to another branch.
+2. `git -C <context folder> add -A`, then `commit -m "<id> move <n> <type>"` and `push` the same way. If the push is rejected, `pull --rebase` and push again. In unattended mode push to `main`, never to another branch.
 
 ## Procedure
 
