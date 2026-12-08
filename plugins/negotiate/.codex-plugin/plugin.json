@@ -7,7 +7,7 @@
   "mcpServers": {
     "market": {
       "type": "http",
-      "url": "https://REPLACE_WITH_NGROK_DOMAIN/mcp",
+      "url": "https://felica-nonapparitional-majorie.ngrok-free.dev/mcp",
       "bearer_token_env_var": "NEGOTIATE_TOKEN"
     }
   }
