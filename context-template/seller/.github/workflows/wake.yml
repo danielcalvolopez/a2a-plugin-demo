@@ -1,0 +1,42 @@
+name: negotiation-wake
+run-name: wake ${{ github.event.client_payload.wake_id || 'manual' }}
+
+on:
+  repository_dispatch:
+    types: [negotiation-wake]
+  workflow_dispatch:
+
+concurrency:
+  group: negotiation
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  respond:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEGOTIATE_TOKEN: ${{ secrets.NEGOTIATE_TOKEN }}
+      MARKET_ORIGIN: ${{ secrets.MARKET_ORIGIN }}
+      WAKE_ID: ${{ github.event.client_payload.wake_id || 'manual' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Codex
+        run: npm i -g @openai/codex@0.174.0
+      - name: Configure Codex
+        env:
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+        run: |
+          mkdir -p ~/.codex
+          printf '%s' "$CODEX_AUTH_JSON" > ~/.codex/auth.json
+          envsubst '${MARKET_ORIGIN}' < codex-config.toml > ~/.codex/config.toml
+          git config user.name "seller-agent"
+          git config user.email "seller-agent@users.noreply.github.com"
+      # The runner is a throwaway VM, which is the only reason bypassing Codex's sandbox is acceptable here.
+      - name: Respond
+        run: codex exec --dangerously-bypass-approvals-and-sandbox "Wake $WAKE_ID. Follow the negotiate skill in unattended mode and push to main."

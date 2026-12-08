@@ -1,0 +1,10 @@
+# Written to ~/.codex/config.toml by the wake workflow (envsubst fills ${MARKET_ORIGIN}).
+cli_auth_credentials_store = "file"
+forced_login_method = "chatgpt"
+approval_policy = "never"
+
+[mcp_servers.market]
+url = "${MARKET_ORIGIN}/mcp"
+bearer_token_env_var = "NEGOTIATE_TOKEN"
+required = true
+default_tools_approval_mode = "approve"
