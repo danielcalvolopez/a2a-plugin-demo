@@ -14,6 +14,10 @@ export interface SendInput {
 
 const other = (p: PartyId): PartyId => (p === 'a' ? 'b' : 'a')
 
+export function termsHash(terms: Terms): string {
+  return createHash('sha256').update(JSON.stringify([terms.price_per_unit, terms.units, terms.warranty_months, terms.delivery_date])).digest('hex')
+}
+
 export function fingerprint(type: MoveType, terms: Terms | null | undefined, note: string | null | undefined): string {
   const t = terms ? [terms.price_per_unit, terms.units, terms.warranty_months, terms.delivery_date] : null
   return createHash('sha256').update(JSON.stringify([type, t, note ?? null])).digest('hex')
@@ -52,7 +56,7 @@ export class Market {
       })
       this.store.insertMove({
         negotiation: id, move: 1, sender: party, recipient: counterparty, type: 'propose',
-        fingerprint: fingerprint('propose', terms, note), terms, note: note ?? null, sent_at: at,
+        fingerprint: fingerprint('propose', terms, note), terms_hash: termsHash(terms), terms, note: note ?? null, sent_at: at,
       })
       this.store.addEvent('opened', party, id)
       this.store.addEvent('move_sent', party, id, `1 propose ${party}→${counterparty}`)
@@ -82,6 +86,11 @@ export class Market {
       if (input.type === 'reject' && input.terms) throw new MarketError('a reject carries no terms')
       if (input.type !== 'reject' && !input.terms) throw new MarketError(`a ${input.type} needs terms`)
       this.checkNote(input.note)
+      if (input.type === 'accept') {
+        const prev = this.store.rawMove(n.id, n.moves)
+        const prevHash = prev?.terms_hash ?? (prev?.terms ? termsHash(prev.terms) : null)
+        if (prevHash && prevHash !== termsHash(input.terms!)) throw new MarketError(`accept must repeat move ${n.moves}'s terms exactly`)
+      }
 
       const recipient = other(party)
       const status: NegotiationStatus =
@@ -92,6 +101,7 @@ export class Market {
       this.store.insertMove({
         negotiation: n.id, move: input.move, sender: party, recipient, type: input.type,
         fingerprint: fingerprint(input.type, input.terms, input.note),
+        terms_hash: input.terms ? termsHash(input.terms) : null,
         terms: input.terms ?? null, note: input.note ?? null, sent_at: new Date(this.now()).toISOString(),
       })
       this.store.updateNegotiation(n.id, status, input.move, input.type === 'accept' ? input.terms! : null)
@@ -112,7 +122,14 @@ export class Market {
       this.store.addEvent('inbox_fetched', party, null, String(moves.length))
       this.onChange()
     }
-    const negotiations = this.store.negotiations(party).map((n) => ({ ...n, your_turn: n.status === `awaiting_${party}` }))
+    // A move leased by another session (and not handed out now) isn't this session's to answer.
+    const mine = new Set(moves.map((m) => `${m.negotiation}:${m.move}`))
+    const heldElsewhere = new Set(
+      this.store.unacked(party).filter((m) => m.leased_until !== null && m.leased_until > now && !mine.has(`${m.negotiation}:${m.move}`)).map((m) => m.negotiation),
+    )
+    const negotiations = this.store
+      .negotiations(party)
+      .map((n) => ({ ...n, your_turn: n.status === `awaiting_${party}` && !heldElsewhere.has(n.id) }))
     return { you: party, moves: moves.map(toPending), negotiations }
   }
 

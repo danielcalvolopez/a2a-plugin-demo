@@ -132,12 +132,13 @@ export class Waker {
     if (s.inFlight && !s.inFlight.keys.some((k) => keys.has(k))) s.inFlight = null
 
     if (s.paused) return
-    if (!s.inFlight && pending.some((m) => m.leased_until !== null && m.leased_until > now)) return
     if (s.inFlight) {
       if (now - s.inFlight.sentAt < limits.wakeTimeoutSeconds * 1000) return
       this.store.addEvent('wake_retry', p, null, s.inFlight.wakeId)
       s.inFlight = null
     }
+    // A run that fetched the moves still holds them: wait for its lease to lapse before waking again.
+    if (pending.some((m) => m.leased_until !== null && m.leased_until > now)) return
     if (s.attempts >= limits.maxWakeAttempts) {
       if (!s.stalled) {
         s.stalled = true

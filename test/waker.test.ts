@@ -188,3 +188,16 @@ test('wake_sent detail carries wake id and link', async () => {
   assert.equal(sent?.detail, `${fires[0].wakeId} https://github.com/x/y/actions`)
   assert.equal(sent?.party, 'b')
 })
+
+test('no retry while a timed-out run still holds the lease', async () => {
+  market.open('a', T1)
+  await waker.tick()
+  t += 60_000
+  market.inbox('b')
+  t += 541_000
+  await waker.tick()
+  assert.equal(fires.length, 1)
+  t += 60_000
+  await waker.tick()
+  assert.equal(fires.length, 2)
+})

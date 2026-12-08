@@ -6,7 +6,7 @@ Timings from rehearsal: B's GitHub run answers 30–60 s after its wake; A's clo
 
 ## Before the demo (machine 1)
 
-1. `pnpm start` in this repo and `ngrok http --url=$NGROK_DOMAIN 4317` in another terminal.
+1. Restart the marketplace right before the demo (`pnpm start` in this repo; stop any running one first). This resets the hourly wake cap of 20 per party, which a rehearsal in the same hour can use up and `ngrok http --url=$NGROK_DOMAIN 4317` in another terminal.
 2. Open the panel: `http://127.0.0.1:4317/panel/<ADMIN_TOKEN>`. Both parties show "idle", no "stalled".
 3. Refresh B's Codex login if it's more than a day old: `CODEX_HOME=$PWD/.codex-ci/.codex codex login --device-auth`, then `node scripts/setup-context.ts seller` (re-uploads the secret).
 4. Open a terminal for A (the alias is used below):

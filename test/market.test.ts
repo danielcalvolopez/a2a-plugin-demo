@@ -151,3 +151,25 @@ test('inbox says who you are', () => {
   assert.equal(market.inbox('a').you, 'a')
   assert.equal(market.inbox('b').you, 'b')
 })
+
+test('accept must repeat the previous terms', () => {
+  const { negotiation } = market.open('a', T1)
+  market.send('b', { negotiation, move: 2, type: 'counter', terms: T2 })
+  market.ack('a', negotiation, 2)
+  assert.throws(
+    () => market.send('a', { negotiation, move: 3, type: 'accept', terms: { ...T2, warranty_months: 12 } }),
+    /accept must repeat move 2's terms exactly/,
+  )
+  assert.equal(market.send('a', { negotiation, move: 3, type: 'accept', terms: T2 }).status, 'accepted')
+})
+
+test('your_turn is false while another session holds the move', () => {
+  market.open('a', T1)
+  assert.equal(market.inbox('b').negotiations[0].your_turn, true)
+  t += 1000
+  const second = market.inbox('b')
+  assert.equal(second.moves.length, 0)
+  assert.equal(second.negotiations[0].your_turn, false)
+  t += 600_000
+  assert.equal(market.inbox('b').negotiations[0].your_turn, true)
+})

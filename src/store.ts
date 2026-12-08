@@ -8,6 +8,7 @@ export interface MoveRow {
   recipient: PartyId
   type: MoveType
   fingerprint: string
+  terms_hash: string | null
   terms: Terms | null
   note: string | null
   sent_at: string
@@ -41,6 +42,7 @@ export class Store {
         recipient TEXT NOT NULL,
         type TEXT NOT NULL,
         fingerprint TEXT NOT NULL,
+        terms_hash TEXT,
         terms TEXT,
         note TEXT,
         sent_at TEXT NOT NULL,
@@ -57,6 +59,10 @@ export class Store {
         detail TEXT
       );
     `)
+    // Databases created before terms_hash existed.
+    if (!this.db.prepare('SELECT name FROM pragma_table_info(?) WHERE name = ?').get('moves', 'terms_hash')) {
+      this.db.exec('ALTER TABLE moves ADD COLUMN terms_hash TEXT')
+    }
   }
 
   transaction<T>(fn: () => T): T {
@@ -106,8 +112,8 @@ export class Store {
 
   insertMove(m: Omit<MoveRow, 'leased_until' | 'acked_at'>): void {
     this.db
-      .prepare('INSERT INTO moves (negotiation, move, sender, recipient, type, fingerprint, terms, note, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(m.negotiation, m.move, m.sender, m.recipient, m.type, m.fingerprint, m.terms && JSON.stringify(m.terms), m.note, m.sent_at)
+      .prepare('INSERT INTO moves (negotiation, move, sender, recipient, type, fingerprint, terms_hash, terms, note, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(m.negotiation, m.move, m.sender, m.recipient, m.type, m.fingerprint, m.terms_hash, m.terms && JSON.stringify(m.terms), m.note, m.sent_at)
   }
 
   rawMove(negotiation: string, move: number): MoveRow | undefined {
