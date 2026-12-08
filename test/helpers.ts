@@ -29,9 +29,9 @@ export function testConfig(overrides: Overrides = {}): Config {
   }
 }
 
-export async function connect(url: string, name: string): Promise<Client> {
+export async function connect(url: string, name: string, headers?: Record<string, string>): Promise<Client> {
   const client = new Client({ name, version: '1.0.0' })
-  await client.connect(new StreamableHTTPClientTransport(new URL(url)))
+  await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }))
   return client
 }
 

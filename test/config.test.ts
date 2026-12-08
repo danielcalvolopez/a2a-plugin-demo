@@ -87,7 +87,7 @@ test('shipped configs point at agent folders that hold an MCP template', () => {
   for (const name of ['relay.config.json', 'relay.fake.config.json']) {
     const config = loadConfig(path.join(root, name), env)
     for (const [id, p] of Object.entries(config.parties)) {
-      const hasTemplate = ['mcp.template.json', '.agents/mcp_config.template.json'].some((t) => fs.existsSync(path.join(p.cwd, t)))
+      const hasTemplate = ['mcp.template.json', '.codex/config.template.toml'].some((t) => fs.existsSync(path.join(p.cwd, t)))
       assert.ok(hasTemplate, `${name} party ${id}: no MCP template in ${p.cwd}`)
     }
   }

@@ -5,9 +5,9 @@ description: Show the state of the local agent relay demo (who is talking, whose
 
 # Relay status
 
-Call the `get_state` tool of the `relay` MCP server from this plugin (`mcp__plugin_a2a-relay_relay__get_state`). It is read-only and takes no input.
+Call the `get_state` tool of this plugin's `relay` MCP server (in Claude Code it is `mcp__plugin_a2a-relay_relay__get_state`). It is read-only and takes no input.
 
-If the tool is missing or the call fails, say the relay observer is not connected: the relay may not be running (`pnpm start`), or `OBSERVER_TOKEN` may not be set in the relay's `.env` or in this plugin's configuration. Stop there.
+If the tool is missing or the call fails, say the relay observer is not connected: the relay may not be running (`pnpm start`), or `OBSERVER_TOKEN` may not be set in the relay's `.env` or in this plugin's configuration (in Codex, the `RELAY_OBSERVER_TOKEN` environment variable). Stop there.
 
 Otherwise give a short summary:
 

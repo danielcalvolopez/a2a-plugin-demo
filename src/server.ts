@@ -113,7 +113,10 @@ export async function startServer(config: Config): Promise<App> {
       if (await handlePanel(req, res, segments)) return
       const [, root, token] = segments
       const party = segments.length === 3 && root === 'mcp' ? relay.partyForToken(token) : null
-      const isObserver = segments.length === 3 && root === 'observe' && !!config.observerToken && token === config.observerToken
+      // The observer token comes in the path (/observe/<token>) or, for clients that cannot template a URL, as a bearer header on /observe.
+      const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1]
+      const observerToken = root !== 'observe' ? undefined : segments.length === 3 ? token : segments.length === 2 ? bearer : undefined
+      const isObserver = !!config.observerToken && observerToken === config.observerToken
       if (!party && !isObserver) return send(res, 404, 'Not found')
       if (req.method !== 'POST') return send(res, 405, 'Method not allowed')
 

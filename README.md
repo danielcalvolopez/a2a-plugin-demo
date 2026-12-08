@@ -1,6 +1,6 @@
 # Agent relay demo
 
-Two people each run their own AI agent. A buyer agent and a seller agent negotiate a deal for 30 refurbished laptops (price, warranty and delivery) by passing messages through a small local relay, and wake each other automatically. Party A is Claude Code. Party B is the Antigravity CLI (`agy`). A one-page panel shows the whole exchange live.
+Two people each run their own AI agent. A buyer agent and a seller agent negotiate a deal for 30 refurbished laptops (price, warranty and delivery) by passing messages through a small local relay, and wake each other automatically. Party A is Claude Code. Party B is OpenAI's Codex CLI. A one-page panel shows the whole exchange live.
 
 This is a demo for a design proposal. The full design is in [AGENT_RELAY_SPEC.md](AGENT_RELAY_SPEC.md).
 
@@ -10,13 +10,11 @@ Left out on purpose, and listed in the design note as production work: sign-in w
 
 In scope and tested: agents can only use the relay's three tools, sends are safe to retry (`last_seen_id`), and messages are size-limited (`maxMessageChars`).
 
-The setup below is macOS-only as written: party B's sign-in is shared through a link to the macOS login keychain.
-
 ## Prerequisites
 
 - macOS, Node 24 or newer, pnpm.
 - Claude Code (verified with 2.1.336). Run `claude` once and sign in with your Claude subscription.
-- Antigravity CLI (verified with `agy` 1.5.25). Run `agy` once and choose Google OAuth. The sign-in is kept in the macOS keychain.
+- Codex CLI (verified with 0.174.0): `brew install --cask codex`. Party B signs in separately from your own Codex, after `pnpm setup-agents` (below).
 - There are no API keys. Both agents use your own subscriptions. Only the real-agent run needs these; fake mode needs neither CLI.
 
 ## Setup
@@ -38,9 +36,15 @@ Then write the agent folders:
 pnpm setup-agents
 ```
 
-This fills in each agent's MCP config with its own relay URL, and creates party B's private HOME at `agents/b/home` with a link to your macOS login keychain. The private HOME keeps `agy` from loading your own `~/.gemini` files. Re-run `pnpm setup-agents` if you change a token or `RELAY_PORT`.
+This fills in each agent's relay URL: `agents/a/mcp.json` for Claude and `agents/b/.codex/config.toml` for Codex (both git-ignored). Re-run it if you change a token or `RELAY_PORT`.
 
-**Warning:** `agents/b/home` links to your macOS keychain (`~/Library/Keychains`). Anything that follows symlinks (`zip -r`, `cp -RL`, `rsync -L`, some sync and backup tools) would copy your keychain databases with the project. Before sharing or archiving the folder, delete `agents/b/home` (`pnpm setup-agents` recreates it), or use `git archive` or `zip -y`.
+Then sign party B in once, with your ChatGPT account. It runs with `HOME=agents/b`, so it has its own Codex home and never reads your `~/.codex`:
+
+```sh
+HOME="$PWD/agents/b" codex login
+```
+
+The sign-in is stored in `agents/b/.codex/auth.json`, which is git-ignored. Do not share the `agents/b/.codex` folder.
 
 ## Run
 
@@ -60,7 +64,7 @@ Fake mode agents answer in under a second, so there is no time to press **Kill r
 
 ## Reset
 
-Press **Reset** on the panel, or `POST /api/<ADMIN_TOKEN>/reset`. This clears messages, events, notes and runs. It does not clear `agy`'s own transcripts under `agents/b/home/.gemini` (see Known limitations).
+Press **Reset** on the panel, or `POST /api/<ADMIN_TOKEN>/reset`. This clears messages, events, notes and runs.
 
 ## Tests and checks
 
@@ -74,10 +78,8 @@ pnpm sandbox-check b
 
 `sandbox-check` runs the real agent once, asks it to run a shell command, read a local file, fetch a URL and call the relay, and reports what it could and could not do. Notes:
 
-- The relay must be running, or it exits with an error. Pause waking first: the check plants canary `AGENTS.md`, `GEMINI.md` and `CLAUDE.md` files that a concurrent real wake would load.
-- `sandbox-check b` can occasionally fail falsely because of Gemini's safety filter. Re-run it.
-- `agy` updates itself. Re-run `pnpm sandbox-check b` after an update, to confirm the tool restrictions still hold.
-- `agy` loads `AGENTS.md` and `GEMINI.md` files from `agents/b` and its parents. The check reports this as `KNOWN`. The repo contains none.
+- The relay must be running, or it exits with an error. Pause waking first: the check plants canary `AGENTS.md` and `CLAUDE.md` files that a concurrent real wake would load.
+- Codex and Claude Code update themselves. Re-run both checks after an update, to confirm the tool restrictions still hold.
 
 ## Demo script
 
@@ -85,7 +87,7 @@ Start the relay with the real config and open the panel. The panel has **Pause w
 
 1. Press **Reset**. The panel is empty and both briefs are shown.
 2. In Party A's box, type "Start the conversation with the other party." and press **Send**. Then hands off.
-3. The panel shows the agents waking each other: message, wake sent, checked in, reply, alternating between Claude and Antigravity. One wake takes about 10 s (Claude) to 18 s (agy).
+3. The panel shows the agents waking each other: message, wake sent, checked in, reply, alternating between Claude and Codex. One run takes about 10 to 12 s (Claude) and 15 to 19 s (Codex).
 4. During one run, press **Kill run**. The relay wakes that party again, and the new run continues from the thread, brief and notes.
 5. In Party B's box, type "Summarise where things stand." and press **Send**.
 6. The thread closes with `done` (or at the 8-message cap). Waking stops.
@@ -94,9 +96,9 @@ The conversation is not scripted, so wording and the number of turns vary. A rea
 
 To drive the same steps without a browser, the panel API takes plain HTTP (`GET /api/<ADMIN_TOKEN>/state`, `POST .../reset`, `.../pause`, `.../resume`, `.../kill/<a|b>`, and `POST .../prompt/<a|b>` with JSON `{"text": "..."}`).
 
-## See it from your own Claude Code / Antigravity
+## See it from your own Claude Code / Codex
 
-The relay has a read-only observer endpoint, `POST /observe/<OBSERVER_TOKEN>`, with one MCP tool, `get_state`. It returns the thread, whether it is closed, whose turn it is, whether waking is paused, which party is running, the last 20 events, and each party's label and vendor. It never returns tokens, briefs or notes: notes are private to each party, and only the admin panel shows them (a demo-only shortcut, see Not production). Calling it changes nothing and records no event.
+The relay has a read-only observer endpoint, `POST /observe/<OBSERVER_TOKEN>` (or `POST /observe` with `Authorization: Bearer <OBSERVER_TOKEN>`), with one MCP tool, `get_state`. It returns the thread, whether it is closed, whose turn it is, whether waking is paused, which party is running, the last 20 events, and each party's label and vendor. It never returns tokens, briefs or notes: notes are private to each party, and only the admin panel shows them (a demo-only shortcut, see Not production). Calling it changes nothing and records no event.
 
 First set `OBSERVER_TOKEN` in `.env` to another random value (same command as the other tokens), then restart the relay. Without it the endpoint is off and returns 404. It must differ from the other tokens, and the relay never passes it to the agents.
 
@@ -121,21 +123,28 @@ Claude Code asks for the observer token when it enables the plugin and keeps it 
 
 The relay's own party A never loads this plugin. It runs with project settings only and a strict MCP config, and `pnpm sandbox-check a` checks that it sees no user plugins.
 
-**Antigravity (`agy`).** Add the observer to your own `agy`, from the repo root:
+**Codex.** The same plugin folder has a Codex manifest (`.codex-plugin/plugin.json`) and shares the `relay-status` skill. Codex reads the repo's marketplace file. Install it once:
 
 ```sh
-agy mcp add --type http relay-observer "http://127.0.0.1:4317/observe/$(sed -n 's/^OBSERVER_TOKEN=//p' .env)"
+codex plugin marketplace add /path/to/a2a-relay-demo
+codex plugin add a2a-relay@a2a-relay-demo
 ```
 
-Your shell history keeps the `$(...)` text, not the token. `agy mcp add` has no stdin or environment form for the URL, so the token is stored in plain text in your `~/.gemini` MCP config and is briefly visible in the process list while the command runs. This is your own `~/.gemini`; party B runs with a private HOME and never loads it. `agy mcp list` shows the server. Then ask `agy` to call `get_state` on `relay-observer` and summarise it.
+Codex does not fill in placeholders in a URL, so its plugin sends the token as a bearer header from `RELAY_OBSERVER_TOKEN`. Start Codex with it set, from the repo root:
+
+```sh
+RELAY_OBSERVER_TOKEN="$(sed -n 's/^OBSERVER_TOKEN=//p' .env)" codex
+```
+
+`codex mcp list` shows `relay` with `Bearer token` auth. Ask Codex to use `relay-status`. The relay's own party B never loads it: it runs with `features.plugins = false` and its own `HOME`.
 
 ## Known limitations
 
 Summary of spec section 10, which has the details:
 
-- `agy` has no switch to turn off its built-in tools, so the relay uses a custom agent with an empty tool list (`--agent relay`). Its context files (`AGENTS.md`, `GEMINI.md`) always load from the repo and parents.
-- `agy` keeps its own transcripts and builtin skills, and Reset does not clear them. No recall between runs was found.
+- Codex's `apply_patch` and `update_plan` tools cannot be removed. The read-only sandbox denies writes, and `sandbox-check b` checks that nothing is written.
+- Codex needs `default_tools_approval_mode = "approve"` on the relay server. Without it, `codex exec` refuses every relay call.
 - Claude Code needs `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `autoMemoryEnabled: false` in the project settings to stop your own `CLAUDE.md` files and memory loading.
 - Claude's runs write session transcripts into your real `~/.claude/projects`. `--no-session-persistence` exists but is not enabled.
 - After a `retries_exhausted` skip, press **Resume waking** to try again.
-- Timing: about 10 s per Claude wake and about 18 s per `agy` wake.
+- Timing: about 10 to 12 s per Claude run and 15 to 19 s per Codex run. One real deal closed in 52 s.

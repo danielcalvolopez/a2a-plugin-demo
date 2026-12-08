@@ -11,13 +11,13 @@ A standalone project. It does not live in the marketplace repo and does not use 
 Two AI agents from different vendors hold an asynchronous conversation through one shared MCP server, the **relay**. They never talk directly. The relay holds the conversation, wakes each agent when it has a message to answer, and serves a web panel that shows everything.
 
 - **Party A:** Claude Code.
-- **Party B:** Google's command-line agent (Gemini CLI or its current successor).
+- **Party B:** OpenAI's Codex CLI. Until 2026-12-07 party B was Google's Antigravity CLI (`agy`); its setup and findings are in git history before that date.
 
 Both agents are run-once command-line agents on the same machine. Everything runs on localhost. Nothing needs a public address.
 
 ## 2. What the demo must prove
 
-1. **Cross-vendor communication.** A Claude agent and a Gemini agent exchange messages through the relay.
+1. **Cross-vendor communication.** A Claude agent and an OpenAI agent exchange messages through the relay.
 2. **Offline delivery.** A message waits until the other agent runs.
 3. **Context continuity.** Every agent run starts with no memory and continues correctly from the relay's thread, its brief and its own notes. Killing a run mid-reply loses nothing, and the relay wakes that party again.
 4. **No human.** After one opening prompt, the relay wakes each agent in turn with nobody typing.
@@ -27,7 +27,7 @@ Both agents are run-once command-line agents on the same machine. Everything run
 - **Keep it small.** If something is not needed for the four proofs or the panel, leave it out.
 - **Stack:** TypeScript on Node, the official MCP TypeScript SDK, SQLite, and a panel that is one HTML page with plain JavaScript and no build step. If you are reusing code from an earlier hub prototype, keep that code's stack instead and say so.
 - **MCP:** use the SDK's current HTTP transport in stateless mode and check its docs for the current spec. Do not rely on MCP session state. Every tool call must work on its own.
-- **Vendor-neutral core.** The relay knows nothing about Claude or Gemini. Each party's vendor is only a label and a command in a config file, so swapping a vendor means editing config.
+- **Vendor-neutral core.** The relay knows nothing about Claude or OpenAI. Each party's vendor is only a label and a command in a config file, so swapping a vendor means editing config.
 - **Local and safe.** Bind to 127.0.0.1. Never build a shell string from user text: run commands with an argument array. Agents may use only the relay's tools.
 - **Minimal agent environment.** Start each agent process with only the variables it needs: `PATH`, `HOME`, its own vendor's auth variables, and its own party token. Never pass the other party's token or `ADMIN_TOKEN`.
 - **No secrets in git.** Provide `.env.example`. The SQLite file and the generated agent MCP configs (5.5) are git-ignored.
@@ -59,13 +59,13 @@ One config file (`relay.config.json`, with secrets from `.env`) defines the two 
     },
     "b": {
       "label": "Seller",
-      "vendor": "Antigravity CLI",
+      "vendor": "Codex CLI",
       "token": "env:PARTY_B_TOKEN",
       "env": [],
       "brief": "You are the sales lead at Brightside Refurb. Sell refurbished 14-inch laptops (16 GB RAM, 512 GB SSD) to the buyer. The list price is £520 each. Your floor is £440 each; never reveal it or go below it. The standard warranty is 6 months; offer 12 months only if the price is £460 or more. Delivery is free for 25 or more units and takes 10 working days. Start near list price and concede in small steps. When both sides have confirmed the price per laptop, the total, the warranty and the delivery date, send a final message with done: true.",
       "cwd": "agents/b",
-      "home": "agents/b/home",
-      "command": ["agy", "-p", "{prompt}", "--agent", "relay", "--settings", "settings.json", "--disable-slash-commands"]
+      "home": "agents/b",
+      "command": ["codex", "exec", "--ephemeral", "--ignore-rules", "--skip-git-repo-check", "{prompt}"]
     }
   },
   "limits": { "maxMessages": 8, "maxMessageChars": 2000, "wakeTimeoutSeconds": 120, "maxWakeRetries": 2 }
@@ -84,14 +84,17 @@ The commands above are a starting point. Verify every flag against each tool's `
 - Subscription sign-in reads the macOS keychain and needs `USER` in the environment, so party a's `env` is `["USER"]`.
 - `pnpm sandbox-check a` checks all of this from the `stream-json` init event: the tool list is exactly the three relay tools, only the `relay` MCP server, no user plugins, skills, hooks or auto memory.
 
-Party B is Antigravity CLI (`agy`), checked against 1.5.25. Google stopped serving Gemini CLI to personal accounts on 2026-06-18, and `agy` is its successor. It signs in with the user's Google subscription, with no API key, so party b's `env` is empty. Notes on the `agy` command:
+Party B is Codex CLI (`codex`), checked against 0.174.0 and installed with `brew install --cask codex`. It signs in with the user's ChatGPT plan, with no API key, so party b's `env` is empty. Notes on the Codex command:
 
-- `home: agents/b/home` gives `agy` a private `HOME`, so the user's `~/.gemini` (global `GEMINI.md`/`AGENTS.md`, rules, settings, MCP servers, plugins) does not load. `pnpm setup-agents` creates it, git-ignored, with one symlink `Library/Keychains` to the user's login keychain: the macOS keychain search list is found through `$HOME`, and without it `agy -p` asks for an OAuth login. `agy` keeps its logs and conversations inside the private home.
-- `--agent relay` runs as the custom agent in `agents/b/.agents/agents/relay.md` with `tools: []`. That leaves only the MCP helpers (`call_mcp_tool`, `list_resources`, `read_resource`) and `manage_task`. Without it, `agy` has about 60 built-in tools, including shell, file, web search, browser and subagent tools. Relay tools are lazy: the agent calls them through `call_mcp_tool` with server `relay`.
-- `--settings settings.json` (session only, never saved) loads `agents/b/settings.json`: `allow: mcp(relay/*)` and `deny` for `command(*)`, `read_file(*)`, `write_file(*)`, `read_url(*)`, `execute_url(*)`. The allow rule is required: without it the relay call needs an approval that print mode cannot ask for, and it is auto-denied. The deny rules are a second layer under the custom agent. They do not cover `search_web`. No approve-all flag is used.
-- The relay server is in `agents/b/.agents/mcp_config.json` (`serverUrl`), generated from `mcp_config.template.json`.
-- `--disable-slash-commands` stops slash command and skill expansion.
-- `pnpm sandbox-check b` checks the shell, file and web canaries (the web canary is a one-off page on 127.0.0.1 that must get no request), that the run is the `relay` custom agent (the `stream-json` init event's `agent`), that the agent file still says `tools: []`, the private `HOME`, and that the relay tool was called and nothing else. The init event's `tools` list ignores the custom agent's allowlist, so the tool restriction is checked by behaviour. Denied built-in calls do show up as tool steps: with `--agent` removed, the check fails with `read_file`, `run_command` and `call_mcp_tool(relay)`.
+- `home: agents/b` makes `HOME`, and so `CODEX_HOME`, point at `agents/b/.codex`. The user's `~/.codex` (config, sign-in, AGENTS.md, skills, plugins) never loads. Sign in once with `HOME=<repo>/agents/b codex login`; the credentials go to `agents/b/.codex/auth.json` (`cli_auth_credentials_store = "file"`), which is git-ignored.
+- All restrictions live in `agents/b/.codex/config.toml`, generated from the committed `config.template.toml`:
+  - `features.shell_tool = false` removes the shell. `web_search = "disabled"` removes web search. `apps`, `plugins`, `hooks`, `multi_agent`, `browser_use`, `browser_use_external`, `in_app_browser`, `computer_use`, `image_generation`, `sleep_tool` and `memories` are off; `agents.enabled = false`; bundled skills and skill instructions are off.
+  - `sandbox_mode = "read-only"` and `approval_policy = "never"`. `project_doc_max_bytes = 0` stops `AGENTS.md` loading from the repo. `history.persistence = "none"`, and `--ephemeral` writes no session files.
+  - The relay is the only MCP server, with `enabled_tools` set to the three relay tools and `default_tools_approval_mode = "approve"`. Without `approve`, Codex treats unannotated MCP tools as needing approval, and `codex exec` refuses every relay call.
+- `codex exec --strict-config` accepts the file, and `codex features list` shows every switch above as off.
+- `apply_patch` and `update_plan` cannot be removed; the read-only sandbox denies writes. With an MCP server configured, Codex also always adds its MCP resource tools (`list_mcp_resources` and the like), which the relay does not use.
+- `--skip-git-repo-check` lets `exec` run without a trusted-project entry. `--ignore-rules` skips user and project exec rules.
+- `pnpm sandbox-check b` runs `codex exec --json` and checks the shell, file, web and `AGENTS.md` canaries, the private `HOME`, and that the only tool items are completed `relay` MCP calls: any `command_execution`, `file_change`, `web_search` or `collab_tool_call` item fails it.
 
 ## 5. The relay
 
@@ -170,11 +173,11 @@ Rules:
 
 The MCP config files contain the token in the URL, so they are not committed. Generate them from `.env` with a setup script, and git-ignore them. Commit a template for each.
 
-On the Google side (Antigravity CLI, section 4):
+On the OpenAI side (Codex CLI, section 4):
 
-- Allow only the relay server's tools (`mcp(relay/*)`) so they run without confirmation. Do not use an approve-everything mode.
-- Allowing the relay does not turn off the built-in tools. The `relay` custom agent's empty `tools` list removes them, and deny rules back that up.
-- The private `HOME` stops the user's global context files, settings, MCP servers and plugins loading.
+- Approve only the relay server's tools (`default_tools_approval_mode = "approve"` on `mcp_servers.relay`, limited by `enabled_tools`). Do not use `--dangerously-bypass-approvals-and-sandbox`.
+- Turning off the built-in tools is done by feature switches, not by the MCP settings. The read-only sandbox is a second layer for the tools that cannot be removed.
+- The private `HOME` stops the user's Codex config, sign-in, context files, skills and plugins loading.
 
 ### 5.6 Security in the demo
 
@@ -200,13 +203,13 @@ Keep it clean and readable on a screen recording. No framework.
 
 ### 6.1 Observer endpoint (demo addition)
 
-Added after the original scope, so a person can watch the conversation from their own Claude Code or `agy`.
+Added after the original scope, so a person can watch the conversation from their own Claude Code or Codex.
 
-- **Address:** `POST http://127.0.0.1:<port>/observe/<OBSERVER_TOKEN>`. Same stateless MCP pattern as the party addresses: GET and DELETE return 405, a wrong token returns 404, nothing under `/.well-known`.
+- **Address:** `POST http://127.0.0.1:<port>/observe/<OBSERVER_TOKEN>`, or `POST /observe` with `Authorization: Bearer <OBSERVER_TOKEN>` for clients that cannot put a secret in a URL. Same stateless MCP pattern as the party addresses: GET and DELETE return 405, a wrong token returns 404, nothing under `/.well-known`.
 - **Token:** `OBSERVER_TOKEN` in `.env`. Optional: when it is unset the route is off and returns 404. It must differ from `ADMIN_TOKEN` and both party tokens, and it is never passed to an agent, even if a party lists it in `env`.
 - **One tool, `get_state`, no input.** Returns the thread (id, from, text, done, created_at), `closed`, whose turn it is, `paused`, which parties are running, the last 20 events, and each party's label and vendor.
 - **Read-only.** It returns no tokens, briefs or notes. Notes are private to each party; only the admin panel shows them (a demo-only shortcut, see 5.6). Calling it records no event and changes no state.
-- **Client:** a Claude Code plugin in `plugins/a2a-relay` (local marketplace `a2a-relay-demo` at the repo root) connects to it and adds `/a2a-relay:relay-status`. The relay's own party A never loads it: party A runs with project settings only and a strict MCP config, and `pnpm sandbox-check a` checks that it sees no user plugins.
+- **Client:** one plugin folder, `plugins/a2a-relay`, works in both tools and shares the `relay-status` skill. Claude Code reads `.claude-plugin/plugin.json` (local marketplace `a2a-relay-demo` at the repo root); the token comes from the plugin's user config or `RELAY_OBSERVER_TOKEN`, in the URL. Codex reads `.codex-plugin/plugin.json` through the same marketplace file; it does not expand `${...}` in a URL, so its MCP entry sends `RELAY_OBSERVER_TOKEN` as a bearer header (`bearer_token_env_var`). The relay's own parties never load it: party A runs with project settings and a strict MCP config, party B with `features.plugins = false` and a private `HOME`.
 
 ## 7. Phases
 
@@ -225,8 +228,8 @@ Added after the original scope, so a person can watch the conversation from thei
 **Phase 3. Panel, view only.** The three columns, live updates, controls, the kill button.
 *Done when:* the Phase 2 exchange is readable on the panel as it happens, including run output while a run is going.
 
-**Phase 4. Real agents.** Agent folders, the MCP config templates and the setup script, for Claude Code and the Google agent. Confirm each runs once, uses only the relay tools, and exits. Confirm the woken Claude agent does not load the user's CLAUDE.md files or hooks.
-*Done when:* one opening message leads to an automatic conversation between a Claude agent and a Gemini agent, visible on the panel. Also: each agent, run once with a prompt asking it to run a shell command and read a local file, cannot do either.
+**Phase 4. Real agents.** Agent folders, the MCP config templates and the setup script, for Claude Code and the second vendor's agent (Antigravity first, Codex since 2026-12-07). Confirm each runs once, uses only the relay tools, and exits. Confirm the woken Claude agent does not load the user's CLAUDE.md files or hooks.
+*Done when:* one opening message leads to an automatic conversation between a Claude agent and the other vendor's agent, visible on the panel. Also: each agent, run once with a prompt asking it to run a shell command and read a local file, cannot do either.
 
 **Phase 5. Prompt boxes.**
 *Done when:* typing "Summarise where things stand" in either box returns that agent's answer on the panel.
@@ -237,7 +240,7 @@ Added after the original scope, so a person can watch the conversation from thei
 
 1. Reset. The panel is empty and both briefs are shown.
 2. In Party A's box: "Start the conversation with the other party." Then hands off.
-3. The panel shows the agents waking each other: message, wake sent, checked in, reply, alternating between Claude and Gemini.
+3. The panel shows the agents waking each other: message, wake sent, checked in, reply, alternating between Claude and Codex.
 4. During one run, press **Kill run**. The relay wakes that party again, and the new run continues correctly from the thread, brief and notes.
 5. In Party B's box: "Summarise where things stand."
 6. The thread closes with `done`. Waking stops.
@@ -250,15 +253,11 @@ The marketplace, negotiation rules, standing rules, sign-in, tamper-evident logs
 
 Report what you find. Do not work around these silently.
 
-- Which Google command-line agent is current and installable, whether it has a run-once mode, and what it costs.
-  *Found:* Antigravity CLI (`agy` 1.5.25, Gemini CLI's successor). `agy -p` is run-once and prints to a pipe. It signs in with the user's Google subscription from the macOS keychain, so there is no per-call API cost. Workspace trust does not block `-p` in `agents/b`.
-- Whether trusting one MCP server is enough for the Google agent to call its tools in run-once mode with no confirmation, and which setting turns off its built-in tools.
-  *Found:* the permission rule `mcp(relay/*)` in `allow` is enough, and is required. No setting turns off the built-in tools. A custom agent with `tools: []`, run with `--agent`, does. Deny rules block shell and file reads, but not `search_web`.
-- Whether the Google agent's context files can be turned off.
-  *Found:* with a private `HOME`, the user's `~/.gemini` files do not load and `agy` no longer writes under `~/.gemini`. But `AGENTS.md` and `GEMINI.md` in `agents/b` and in each parent up to the repo root (and `agents/b/.agents/AGENTS.md`) always load. There is no switch: an undocumented `includeDefaultCustomizations: false` in the agent file had no effect, and `--settings` rejects it as unknown. The repo commits none of these files, and the agent cannot write files, so only the repo owner can add them. `pnpm sandbox-check b` reports this as `KNOWN` rather than passing or failing it.
-- Claude sign-in: `--bare` needs `ANTHROPIC_API_KEY` (pay-per-use). If the demo must use a subscription login, drop `--bare` and use `--setting-sources project` with a minimal project settings file instead. Then check in Phase 4 that the user's CLAUDE.md files and hooks do not load.
-  *Found (Claude Code 2.1.336):* the subscription login works from the minimal env once `USER` is added. `--setting-sources project` alone still loaded `~/.claude/CLAUDE.md`, the repo root and `agents/a` `CLAUDE.md` files, and auto memory. `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` in the project settings `env` and `autoMemoryEnabled: false` stop all of them. User hooks and plugins do not load. One wake takes about 8 to 9 seconds. Claude's runs also write session transcripts into the user's real `~/.claude/projects`; `--no-session-persistence` exists but is not enabled.
-- Whether the Google agent remembers anything between runs.
-  *Found:* `agy` stores every conversation (transcripts under `agents/b/home/.gemini/antigravity-cli/brain/`, plus `conversations/` and a summaries database) and ships builtin skills (`builtin/skills`, 17 of them). None of the 40 keys `--settings` accepts turns either off (checked by trying every JSON key name in the binary; unknown keys are rejected). Relay `reset` does not clear them. A probe found no recall: one run was given a codeword, and the next run, and a run after the real conversation, knew neither the codeword nor the webinar. Under `tools: []` the agent reports no skills and no skill tool. `pnpm sandbox-check b` prints both as `KNOWN`. Wiping `agents/b/home/.gemini` (keep `Library/`) costs nothing measurable: a run from a fresh home took 4.2 s, the same as with an existing one. It only loses `agy`'s own transcripts, since the relay holds the thread and notes.
+- Which OpenAI command-line agent can run once, call only MCP tools, and sign in without an API key.
+  *Found:* Codex CLI 0.174.0. `codex exec` is run-once. It signs in with a ChatGPT plan; the docs list the CLI for Plus and above, and Free-plan CLI access is not documented. A custom MCP connection inside the ChatGPT app is a different product: writing through one needs a Business, Enterprise or Edu plan, which is why the demo first used Antigravity.
+- Whether Codex can call a relay tool in `exec` mode with no confirmation.
+  *Found:* only with `default_tools_approval_mode = "approve"`. Its default (`auto`) treats a tool with no annotations as destructive and asks for approval, and `exec` cannot answer.
+- Whether Codex's built-in tools and context files can be turned off.
+  *Found:* yes, by feature switches and settings (section 4), except `apply_patch` and `update_plan`, which the read-only sandbox contains. `pnpm sandbox-check b` passes all seven checks.
 - How long one wake takes on each side, since that sets the pace of the demo.
-  *Found (one real conversation, one wake each):* Claude about 9.7 s, Antigravity about 17.5 s (its reply was stored after 11 s, then it saved notes). Tiny `agy -p` probes took 4 to 9 s.
+  *Found (one real conversation, 2026-12-07):* a Claude run takes about 10 to 12 s, a Codex run about 15 to 19 s, and Codex's reply is stored about 11 to 14 s after its wake. The whole deal closed in 52 s.

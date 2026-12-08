@@ -65,12 +65,26 @@ test('wrong observer token → 404; GET/DELETE → 405', async () => {
   assert.equal(await status(`/observe/${OBS}`, { method: 'DELETE' }), 405)
 })
 
+test('observer token as a bearer header on /observe (Codex plugin)', async () => {
+  const obs = await connect(`${app.url}/observe`, 'observer', { Authorization: `Bearer ${OBS}` })
+  assert.equal((await call(obs, 'get_state')).closed, false)
+  await obs.close()
+  const post = (auth?: string) => ({ method: 'POST', body: '{}', headers: auth ? { Authorization: auth } : undefined })
+  assert.equal(await status('/observe', post()), 404)
+  assert.equal(await status('/observe', post('Bearer nope')), 404)
+  assert.equal(await status('/observe', post(OBS)), 404)
+  assert.equal(await status('/observe/nope', post(`Bearer ${OBS}`)), 404)
+  assert.equal(await status('/observe', { headers: { Authorization: `Bearer ${OBS}` } }), 405)
+})
+
 test('no OBSERVER_TOKEN configured → route disabled', async () => {
   const plain = await startServer(testConfig())
   try {
     for (const token of ['', 'undefined']) {
       assert.equal((await fetch(`${plain.url}/observe/${token}`, { method: 'POST', body: '{}' })).status, 404)
     }
+    const bare = { method: 'POST', body: '{}', headers: { Authorization: 'Bearer undefined' } }
+    assert.equal((await fetch(`${plain.url}/observe`, bare)).status, 404)
   } finally {
     await plain.close()
   }

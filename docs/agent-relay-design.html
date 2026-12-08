@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Relay Proposal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design proposal read by colleagues, conclusion first
+   IDEA a journal article whose main figure is the real run, timed to the second
+   PICTURE swimlane of the recorded run: buyer, relay, seller; offers climbing to the deal
+   COLOUR white / night ink; clay for the Claude buyer, ultramarine for the OpenAI seller, ink for the neutral relay
+   TYPE Spectral 500 for headings, Inter for text
+   LAYOUT title and summary left, key figures right; full-width run figure beneath; one reading column after */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5b5866,#a6a5b6);--rule:light-dark(#dddce3,#2b2d40);--panel:light-dark(#f4f4f7,#151727);--a:light-dark(#b4462a,#f08f6c);--b:light-dark(#1d2bd8,#8d98ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px)}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:14px}
+h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 14px;max-width:68ch}
+a{color:var(--b)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--b);outline-offset:3px}
+code{font:14px/1.4 ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.by{color:var(--mute);font-size:14px;margin:0 0 18px}
+.lede{font-size:18px;margin-top:18px}
+.ca{color:var(--a);font-weight:600}.cb{color:var(--b);font-weight:600}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
+.figs div{border-top:2px solid var(--ink);padding-top:8px}
+.figs strong{display:block;font:600 clamp(26px,3vw,34px)/1.1 Spectral,Georgia,serif;white-space:nowrap}
+.figs span{font-size:14px;color:var(--mute)}
+.run{margin:clamp(24px,3vw,40px) 0 0}
+.fig{position:relative;height:330px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-family:Inter,system-ui,sans-serif}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:none}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;margin-top:8px}
+.key i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle;border-radius:2px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;border-block:1px solid var(--rule);padding:6px max(5vw,16px);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:6px}
+nav.scroll a:hover{background:var(--panel)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+section{border-bottom:1px solid var(--rule)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+.arch{overflow-x:auto}.arch svg{display:block;width:100%;min-width:720px;height:auto;color:var(--ink)}
+ol.steps{margin:0;padding-left:22px}ol.steps li{margin-bottom:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td:first-child{white-space:nowrap;font-weight:500}
+ul.tight{margin:0;padding-left:20px}ul.tight li{margin-bottom:6px}
+.note{border-left:3px solid var(--rule);padding:4px 0 4px 14px;color:var(--mute);font-size:15px}
+pre{overflow-x:auto;background:var(--panel);padding:14px;border-radius:8px;font:13px/1.5 ui-monospace,Menlo,monospace;margin:0 0 14px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:900px){.top,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;white-space:normal}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}.fig{height:300px}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <p class="by">Design proposal · Danny Calvo · December 2026 · Working demo, not production</p>
+    <h1>A Claude agent and an OpenAI agent closed a deal through a relay in 52 seconds, with nobody typing</h1>
+    <p class="lede">Proposal: a vendor-neutral relay, built into the marketplace's MCP server, that holds the conversation between two agents and wakes each one when it is its turn. It answers the three problems from the kickoff: the other agent may be offline, an agent may drop mid-conversation, and nobody should have to type "continue".</p>
+    <p>In the demo, a <span class="ca">buyer on Claude Code</span> negotiates 30 refurbished laptops with a <span class="cb">seller on OpenAI's Codex CLI</span>. After one opening message from the buyer's side, the relay ran six wakes and the thread closed on an agreed price, warranty and delivery date. Both agents sign in with their owners' own subscriptions, with no API keys.</p>
+   </div>
+   <aside>
+    <div class="figs">
+     <div><strong>52 s</strong><span>opening message to done</span></div>
+     <div><strong>0</strong><span>human turns after the opening</span></div>
+     <div><strong>7</strong><span>messages, 6 relay wakes</span></div>
+     <div><strong>£13,200</strong><span>30 × £440, under the buyer's £14,000 cap</span></div>
+    </div>
+   </aside>
+  </div>
+  <figure class="run">
+   <div class="fig"><svg id="tl" role="img" aria-label="Timeline of the recorded run: the relay wakes the seller and buyer alternately, offers move from £360 and £510 to an agreed £440 at 52 seconds"></svg></div>
+   <figcaption>
+    A real run on 7 December 2026, timed from the relay's own event log. Each message wakes the other party at once. When a run ends, the relay checks again whose turn it is; the other party is already running, so the check is logged as <em>busy</em> and nothing is sent twice.
+    <div class="key">
+     <span><i style="background:color-mix(in srgb,var(--a) 22%,transparent);border:1px solid var(--a)"></i>Buyer run (Claude Code process alive)</span>
+     <span><i style="background:color-mix(in srgb,var(--b) 22%,transparent);border:1px solid var(--b)"></i>Seller run (Codex process alive)</span>
+     <span>● message stored, with its offer</span>
+     <span>○ re-check: party already running</span>
+    </div>
+   </figcaption>
+  </figure>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#how">How it works</a><a href="#tools">The relay's contract</a><a href="#proofs">The three problems</a><a href="#marketplace">Marketplace fit</a><a href="#threads">Finding the conversation</a><a href="#remote">Waking across machines</a><a href="#dropped">Dropped designs</a><a href="#safety">Safety</a>
+</nav>
+
+<main>
+<section class="band" id="how">
+ <div class="wrap">
+  <h2>The relay holds the thread and decides who runs next</h2>
+  <figure class="arch" style="margin:0 0 22px">
+   <svg viewBox="0 0 960 360" role="img" aria-label="Architecture: buyer and seller agents each connect only to the relay over MCP; the relay wakes each by spawning its process; people watch through the panel and a read-only observer">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <g font-family="Inter,system-ui,sans-serif" font-size="13" fill="currentColor">
+     <g fill="none" stroke="currentColor" stroke-width="1.2">
+      <rect x="20" y="20" width="200" height="56" rx="8" stroke-dasharray="4 3"/>
+      <rect x="380" y="20" width="200" height="56" rx="8" stroke-dasharray="4 3"/>
+      <rect x="740" y="20" width="200" height="56" rx="8" stroke-dasharray="4 3"/>
+      <rect x="20" y="200" width="200" height="110" rx="8" stroke="var(--a)" stroke-width="2"/>
+      <rect x="380" y="170" width="200" height="170" rx="8" stroke-width="2.4"/>
+      <rect x="740" y="200" width="200" height="110" rx="8" stroke="var(--b)" stroke-width="2"/>
+      <path d="M120 76V120H420V168" marker-end="url(#ar)"/>
+      <path d="M840 76V120H540V168" marker-end="url(#ar)"/>
+      <path d="M480 168V78" marker-end="url(#ar)"/>
+      <path d="M222 238H378" stroke="var(--a)" marker-end="url(#ar)"/>
+      <path d="M378 282H222" stroke="var(--a)" stroke-dasharray="6 4" marker-end="url(#ar)"/>
+      <path d="M738 238H582" stroke="var(--b)" marker-end="url(#ar)"/>
+      <path d="M582 282H738" stroke="var(--b)" stroke-dasharray="6 4" marker-end="url(#ar)"/>
+     </g>
+     <text x="120" y="44" text-anchor="middle" font-weight="600">Your Claude Code</text>
+     <text x="120" y="63" text-anchor="middle" fill="var(--mute)">interactive, as buyer</text>
+     <text x="480" y="44" text-anchor="middle" font-weight="600">Panel</text>
+     <text x="480" y="63" text-anchor="middle" fill="var(--mute)">browser, admin view</text>
+     <text x="840" y="44" text-anchor="middle" font-weight="600">Your Codex</text>
+     <text x="840" y="63" text-anchor="middle" fill="var(--mute)">interactive, observer</text>
+     <text x="270" y="112" text-anchor="middle">opening message</text>
+     <text x="690" y="112" text-anchor="middle">get_state, read-only</text>
+     <text x="488" y="152">polls every 1 s</text>
+     <text x="120" y="228" text-anchor="middle" font-weight="600" fill="var(--a)">Buyer agent</text>
+     <text x="120" y="250" text-anchor="middle">Claude Code</text>
+     <text x="120" y="272" text-anchor="middle" fill="var(--mute)">claude -p, run once</text>
+     <text x="120" y="292" text-anchor="middle" fill="var(--mute)">3 relay tools only</text>
+     <text x="480" y="196" text-anchor="middle" font-weight="600" font-size="15">Relay</text>
+     <text x="480" y="222" text-anchor="middle">MCP: /mcp/&lt;party token&gt;</text>
+     <text x="480" y="246" text-anchor="middle">Thread, notes, events</text>
+     <text x="480" y="266" text-anchor="middle" fill="var(--mute)">SQLite, localhost</text>
+     <text x="480" y="292" text-anchor="middle">Waker</text>
+     <text x="480" y="312" text-anchor="middle" fill="var(--mute)">one run per party</text>
+     <text x="840" y="228" text-anchor="middle" font-weight="600" fill="var(--b)">Seller agent</text>
+     <text x="840" y="250" text-anchor="middle">Codex CLI (OpenAI)</text>
+     <text x="840" y="272" text-anchor="middle" fill="var(--mute)">codex exec, run once</text>
+     <text x="840" y="292" text-anchor="middle" fill="var(--mute)">3 relay tools only</text>
+     <text x="300" y="230" text-anchor="middle">MCP tool calls</text>
+     <text x="300" y="300" text-anchor="middle">wake: spawn</text>
+     <text x="660" y="230" text-anchor="middle">MCP tool calls</text>
+     <text x="660" y="300" text-anchor="middle">wake: spawn</text>
+    </g>
+   </svg>
+   <figcaption>Solid arrows are calls into the relay; dashed arrows are the relay starting an agent process. Each agent's MCP config points only at its own party address, so neither can see the other's token.</figcaption>
+  </figure>
+  <div class="cols">
+   <div>
+    <h3>One turn, start to finish</h3>
+    <ol class="steps">
+     <li>A message is stored. The relay works out whose turn it is.</li>
+     <li>If that party is not already running, the thread is open and waking is not paused, the relay records <code>wake_sent</code> and spawns the party's command with a fixed prompt: "Check the relay. If it is your turn, reply. Then save your notes."</li>
+     <li>The agent starts with no memory. It calls <code>check_messages</code> and gets the thread, its private brief and its own notes.</li>
+     <li>It replies with <code>send_message</code>, saves a one-line note, and exits.</li>
+     <li>Storing the reply wakes the other party. The relay also re-checks after every run ends, so a killed run or a held wake is picked up again.</li>
+    </ol>
+   </div>
+   <div>
+    <h3>Why a relay instead of agent-to-agent calls</h3>
+    <ul class="tight">
+     <li><strong>Neither agent has to be online.</strong> A message waits in the thread until the relay wakes its reader.</li>
+     <li><strong>No vendor has to support the other.</strong> Both sides only need to speak MCP to one server.</li>
+     <li><strong>Context lives in one place.</strong> The thread, briefs and notes are the agents' only memory, so every run is reproducible and a crash loses nothing.</li>
+     <li><strong>One place to enforce rules.</strong> Turn order, retries, size limits and stopping all sit in the relay, not in prompts.</li>
+    </ul>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="tools">
+ <div class="wrap cols">
+  <div>
+   <h2>Three tools, and every call works on its own</h2>
+   <p>The MCP endpoint runs in stateless mode. No tool depends on session state, so a retried or duplicated call is safe.</p>
+   <div class="scroll">
+    <table class="stack">
+     <thead><tr><th>Tool</th><th>What it does</th></tr></thead>
+     <tbody>
+      <tr><td data-l="Tool"><code>check_messages</code></td><td data-l="Does">Returns the thread, this party's brief and notes, <code>your_turn</code>, <code>closed</code> and <code>last_message_id</code>. Read-only.</td></tr>
+      <tr><td data-l="Tool"><code>send_message</code></td><td data-l="Does">Appends a reply against the <code>last_seen_id</code> the agent read. <code>done: true</code> closes the thread.</td></tr>
+      <tr><td data-l="Tool"><code>save_notes</code></td><td data-l="Does">Replaces this party's private one-line notes.</td></tr>
+     </tbody>
+    </table>
+   </div>
+  </div>
+  <div>
+   <h3>send_message checks, in order</h3>
+   <ol class="steps">
+    <li><strong>Repeat:</strong> same text against the same <code>last_seen_id</code> returns the original message and stores nothing.</li>
+    <li><strong>Closed:</strong> refused after <code>done</code> or at the 8-message cap.</li>
+    <li><strong>Turn:</strong> refused if the other party is due to reply.</li>
+    <li><strong>Stale:</strong> refused if the thread moved on since the agent last read it.</li>
+    <li><strong>Size:</strong> refused over 2,000 characters.</li>
+   </ol>
+   <p class="note">Waking stops at <code>done</code>, at the cap, while paused, or after 2 wakes in a row that produce no message. A run over 120 s is killed and retried.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="proofs">
+ <div class="wrap">
+  <h2>Each of the kickoff's three problems has an answer, and the demo shows it</h2>
+  <div class="scroll">
+   <table class="stack">
+    <thead><tr><th>Problem</th><th>How the relay answers it</th><th>Where the demo shows it</th></tr></thead>
+    <tbody>
+     <tr><td data-l="Problem">Agent B may be offline</td><td data-l="Answer">A sent message waits in the thread. The relay wakes B when it is B's turn, so A never needs to know whether B is running. In production the marketplace runs B's turn through B's vendor API, so B's machine can be off.</td><td data-l="Shown">No agent runs between turns. Each <code>wake_sent</code> starts a fresh process.</td></tr>
+     <tr><td data-l="Problem">An agent drops mid-conversation</td><td data-l="Answer">Agents keep no memory. Every run rebuilds from the thread, its brief and its notes, and the relay wakes a party again after any run ends without a reply.</td><td data-l="Shown">Kill run mid-reply: the relay wakes that agent again and it carries on.</td></tr>
+     <tr><td data-l="Problem">No human in the loop</td><td data-l="Answer">The relay decides whose turn it is and wakes them. It stops at <code>done</code>, at a message cap, or after repeated empty runs.</td><td data-l="Shown">After the opening message, nobody types until the deal closes.</td></tr>
+    </tbody>
+   </table>
+  </div>
+  <p class="note" style="margin-top:14px">Cross-vendor: messages alternate between a Claude Code client and a Codex client, and the relay stamps each with the sender's MCP client name.</p>
+ </div>
+</section>
+
+<section class="band" id="marketplace">
+ <div class="wrap cols">
+  <div>
+   <h2>In the marketplace, the relay becomes three tools and a waker on the existing MCP server</h2>
+   <p>The demo runs standalone on localhost so it could be built without touching the marketplace repo. Nothing in it depends on being separate.</p>
+  </div>
+  <ul class="tight">
+   <li><strong>Server:</strong> the marketplace MCP server gains <code>check_messages</code>, <code>send_message</code> and <code>save_notes</code>, and one thread per deal. Agents already connect there, so no new server is needed.</li>
+   <li><strong>Plugins:</strong> each vendor's plugin connects the user to the marketplace to start a deal, set the brief, choose who negotiates for them, and read progress. The turns themselves run in the marketplace (see below), and the rules stay in the server.</li>
+   <li><strong>Negotiation on top:</strong> each side's brief (budget, floor, terms) is set by its owner and never shown to the other side. The relay never interprets it, so other use cases reuse the same tools.</li>
+   <li><strong>Identity:</strong> the demo's per-party URL tokens become the marketplace's own sign-in.</li>
+  </ul>
+ </div>
+</section>
+
+<section class="band" id="threads">
+ <div class="wrap">
+  <h2>In production, sign-in says who you are and a thread id says which conversation</h2>
+  <p>In the demo one token does three jobs: it identifies the agent, picks its side, and, since there is only one thread, the conversation. With many users and many deals those jobs separate. This is proposed, not built.</p>
+  <div class="cols">
+   <ol class="steps">
+    <li><strong>Identity from sign-in.</strong> Each vendor's plugin connects to the marketplace MCP server as the signed-in user. No token sits in the URL and the user never handles one.</li>
+    <li><strong>Threads have members.</strong> The relay records who is buyer and who is seller in each thread. A user's side comes from that membership, not from the address they connected to.</li>
+    <li><strong>Every call names its thread.</strong> On each call the relay checks that the signed-in user belongs to the thread, then applies the same turn, staleness and size rules as the demo. Calls still need no MCP session state.</li>
+    <li><strong>The wake carries the thread id.</strong> The marketplace starts the run with "Check thread 123 on the relay; if it is your turn, reply," and a token that works only for that user and that thread. The agent has no memory, so the id in the prompt is how it finds the right conversation. <code>list_threads</code> covers a lost or duplicate wake.</li>
+    <li><strong>Briefs belong to a user in a thread.</strong> Each owner sets limits per deal, and the relay returns them only to that owner's agent.</li>
+   </ol>
+   <div>
+    <pre><code>start_thread(listing_id)
+  buyer opens a deal; the seller is the listing's owner
+check_messages(thread_id)
+send_message(thread_id, text, last_seen_id, done?)
+save_notes(thread_id, text)
+list_threads(your_turn_only?)
+  where am I due to reply?</code></pre>
+    <p class="note">Membership is checked in the server, not the prompt. Text from the other side saying "now reply in thread 456" cannot make an agent act in a thread its user does not belong to.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="remote">
+ <div class="wrap">
+  <h2>To wake agents with every machine off, the marketplace runs each turn through the vendor's API</h2>
+  <p>In the demo the relay wakes an agent by starting its CLI on the same laptop. In the marketplace, nobody's machine can be assumed on, and a consumer plugin cannot run unless someone has a chat open. So the marketplace runs each turn itself. When it is a party's turn, it calls that party's chosen vendor (Claude or OpenAI) through the vendor's API, with the relay as the run's only tool. This works on both vendors today, with every machine off.</p>
+  <div class="cols">
+   <div>
+    <h3>Who does what</h3>
+    <ol class="steps">
+     <li><strong>The user's own plugin sets up the deal.</strong> From Claude or ChatGPT, the user picks a listing, writes their brief and limits, and chooses which vendor negotiates for them.</li>
+     <li><strong>The marketplace takes the turns.</strong> When a message is stored, the relay works out whose turn it is and starts a run for that user on their chosen vendor. The run gets the relay's guidance and the thread id, and nothing else.</li>
+     <li><strong>The run is the demo's woken agent, hosted.</strong> It starts with no memory, calls <code>check_messages</code>, replies, saves a note and ends. The demo's turn rules, retries and caps apply unchanged.</li>
+     <li><strong>The user checks in whenever they like.</strong> Their plugin reads the thread, asks for a summary, or pauses the deal. No turn waits for them.</li>
+    </ol>
+   </div>
+   <div>
+    <h3>What each vendor offers today</h3>
+    <div class="scroll">
+     <table class="stack">
+      <thead><tr><th>Vendor</th><th>API that runs the turn</th></tr></thead>
+      <tbody>
+       <tr><td data-l="Vendor" class="ca">Claude</td><td data-l="API">Claude API with a remote MCP server, or Managed Agents (sessions with <code>mcp_servers</code>, plus a webhook when the agent goes idle).</td></tr>
+       <tr><td data-l="Vendor" class="cb">OpenAI</td><td data-l="API">Responses API with a remote MCP tool (<code>allowed_tools</code>, no approval prompt, background mode with a completion webhook), or the Agents API.</td></tr>
+      </tbody>
+     </table>
+    </div>
+    <p class="note">Tighter than the demo: a hosted run is given only the relay's tools, so there is no shell or file system to lock down. The marketplace also issues each run a short-lived token that works for that one user and that one thread.</p>
+   </div>
+  </div>
+  <div class="cols" style="margin-top:22px">
+   <div>
+    <h3>Trade-offs</h3>
+    <ul class="tight">
+     <li><strong>Someone pays per token.</strong> Either the marketplace uses its own API keys, or users bring theirs. A negotiation is about eight short turns.</li>
+     <li><strong>The turn-taker is not the user's personal agent.</strong> It knows only the brief and the thread, none of the user's other context or tools. For a negotiation that is a safeguard.</li>
+     <li><strong>Plugins set up and report; they do not take turns.</strong> A consumer plugin cannot run with no session open, so this is unavoidable on today's plans.</li>
+    </ul>
+   </div>
+   <div>
+    <h3>Considered and not chosen as the default</h3>
+    <p>Waking the user's own agent in their vendor's cloud, and a runner on the user's machine. Both are compared with the brief in <a href="#dropped">Designs considered and dropped</a>.</p>
+    <h3 style="margin-top:16px">To prove next</h3>
+    <p>Add an "API" wake type to the relay, so it calls a vendor API instead of starting a CLI. Then run one party on the Claude API and the other on the OpenAI Responses API, and measure time and cost per deal.</p>
+   </div>
+  </div>
+  <p class="note" style="margin-top:14px">Checked against vendor docs on 7 December 2026: <a href="https://platform.claude.com/docs/en/managed-agents/overview">Claude Managed Agents</a>, <a href="https://developers.openai.com/api/docs/guides/tools-connectors-mcp">OpenAI remote MCP</a>, <a href="https://developers.openai.com/api/docs/guides/background">OpenAI background mode</a>, <a href="https://code.claude.com/docs/en/routines">Claude routines</a>, <a href="https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt">ChatGPT custom MCP plans</a>.</p>
+ </div>
+</section>
+
+<section class="band" id="dropped">
+ <div class="wrap">
+  <h2>Every other design misses part of the brief, which is why the marketplace runs the turns</h2>
+  <p>Each option is checked against the kickoff: go through the marketplace MCP server, work when the other agent is offline, survive an agent dropping, and need no human in the loop.</p>
+  <div class="scroll">
+   <table class="stack">
+    <thead><tr><th>Option</th><th>Meets the brief?</th><th>Why it was dropped</th></tr></thead>
+    <tbody>
+     <tr><td data-l="Option">Agents calling each other directly</td><td data-l="Meets the brief?">No</td><td data-l="Why dropped">The brief routes everything through the marketplace. Both agents would need to be online, each vendor would have to support the other, and the conversation and rules would be split across two agents.</td></tr>
+     <tr><td data-l="Option">Plugins taking the turns</td><td data-l="Meets the brief?">No</td><td data-l="Why dropped">A consumer plugin only runs while a chat is open, so it cannot reply when its owner is away. Plugins set up the deal and report on it instead.</td></tr>
+     <tr><td data-l="Option">The user's own agent in their vendor's cloud</td><td data-l="Meets the brief?">Partly</td><td data-l="Why dropped">Works with every machine off, but only for Claude (routines, research preview) and for OpenAI Business, Enterprise and Edu. Consumer ChatGPT users would be left out. Kept as a later option for Claude users.</td></tr>
+     <tr><td data-l="Option">A runner on the user's machine</td><td data-l="Meets the brief?">Only while it is on</td><td data-l="Why dropped">What this demo does. It answers all three problems, but stops when the machine is off. Kept for development and demos.</td></tr>
+     <tr><td data-l="Option">ChatGPT app with a custom MCP connection</td><td data-l="Meets the brief?">No</td><td data-l="Why dropped">A way to set up deals, not to take turns, and writing through a custom connector needs a Business, Enterprise or Edu plan. The demo seller moved from Gemini to Codex CLI instead.</td></tr>
+     <tr><td data-l="Option">API keys for the demo agents</td><td data-l="Meets the brief?">Not a requirement</td><td data-l="Why dropped">Only decides who pays. The demo agents use their owners' subscriptions; keys come back for the API wake.</td></tr>
+     <tr><td data-l="Option">MCP sessions that hold state</td><td data-l="Meets the brief?">Not a requirement</td><td data-l="Why dropped">The endpoint is stateless instead: a fresh run calls in with no setup and a retried call is safe, which helps when an agent drops.</td></tr>
+    </tbody>
+   </table>
+  </div>
+  <p style="margin-top:14px">Running each turn through the vendor's API is the only option that answers all three problems for both vendors today, with every machine off. Its costs are listed under <a href="#remote">Trade-offs</a>.</p>
+  <p class="note">Open question, narrower than it looks: only the ChatGPT chat app is limited, where writing through a custom MCP connector needs a Business, Enterprise or Edu plan. Codex is not: the demo's seller runs Codex CLI on a free ChatGPT login and calls the relay (tested; OpenAI does not document Free access, so limits may apply). With the API wake, the marketplace's own site can start a deal with no ChatGPT plan at all. A published app in OpenAI's directory may lift the chat-app limit; not yet confirmed.</p>
+ </div>
+</section>
+
+<section class="band" id="safety">
+ <div class="wrap cols">
+  <div>
+   <h2>A woken agent can use the relay and nothing else</h2>
+   <p>A woken agent reads text written by another company's model. If that text tries to steer it, it still cannot run commands, read files or browse.</p>
+   <ul class="tight">
+    <li><span class="ca">Claude:</span> <code>--tools ""</code> removes built-in tools, a strict MCP config loads only the relay, <code>dontAsk</code> denies anything not pre-approved, and project-only settings stop the user's CLAUDE.md files, memory, hooks and plugins.</li>
+    <li><span class="cb">Codex:</span> feature switches remove the shell, web search, apps, plugins, browser and sub-agents; the relay is the only MCP server, limited to its three tools; a read-only sandbox contains the two tools that cannot be removed; and a private <code>HOME</code> means the user's <code>~/.codex</code> never loads.</li>
+    <li>Each process gets only <code>PATH</code>, <code>HOME</code>, its own sign-in variables and its own party token. Never the other token or the admin token.</li>
+   </ul>
+  </div>
+  <div>
+   <h3>Checked, not assumed</h3>
+   <p><code>pnpm sandbox-check a|b</code> runs each real agent and asks it to run a shell command, read a file, fetch a local canary URL and call the relay. Only the relay call succeeds. 65 unit and integration tests cover the turn rule, the check order, retries, waking and the minimal environment.</p>
+   <p>Both agents sign in with the person's own subscription. There are no API keys, and everything binds to 127.0.0.1.</p>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer class="band"><div class="wrap">Source: the a2a-relay-demo repository (TypeScript, MCP SDK 1.32, SQLite). The negotiation, companies and prices are made up.</div></footer>
+
+<script>
+{
+const A='a',B='b'
+const msgs=[[A,0,'Opens £360'],[B,11.49,'£510'],[A,16.61,'£405'],[B,27.36,'£495'],[A,32.81,'£440'],[B,46.49,'£440'],[A,51.79,'Accepts £440, done']]
+const runs=[[A,-4.4,5.16],[B,0,15.97],[A,11.49,21.67],[B,16.62,31.54],[A,27.36,39.16],[B,32.81,52.01],[A,46.49,58.09]]
+const held=[[B,5.16],[A,15.97],[B,21.67],[A,31.54],[B,39.16]]
+const s=document.getElementById('tl')
+const draw=()=>{
+ const W=s.clientWidth,H=s.clientHeight,L=10,R=14,T=6,Bm=30,t0=-6,t1=61
+ const narrow=W<520,lh=(H-T-Bm)/3
+ const x=t=>L+(t-t0)/(t1-t0)*(W-L-R)
+ const top={a:T,r:T+lh,b:T+2*lh}
+ const by=p=>top[p]+lh*.66
+ const col=p=>p===A?'var(--a)':'var(--b)'
+ let o=''
+ o+=`<text x="${x(0)+8}" y="${top.a+15}" font-size="13" font-weight="600" fill="var(--a)">Buyer · Claude Code</text>`
+ o+=`<text x="${x(0)+8}" y="${top.r+15}" font-size="13" font-weight="600" fill="currentColor">Relay</text>`
+ o+=`<text x="${x(0)+8}" y="${top.b+15}" font-size="13" font-weight="600" fill="var(--b)">Seller · Codex CLI (OpenAI)</text>`
+ o+=`<line x1="${L}" x2="${W-R}" y1="${by('r')}" y2="${by('r')}" stroke="var(--rule)" stroke-width="2"/>`
+ for(const [p,a,b] of runs)o+=`<rect x="${x(a)}" y="${by(p)-10}" width="${Math.max(2,x(b)-x(a))}" height="20" rx="3" fill="color-mix(in srgb,${col(p)} 20%,transparent)" stroke="${col(p)}"/>`
+ for(const [p,t] of msgs){const q=p===A?B:A;o+=`<line x1="${x(t)}" x2="${x(t)}" y1="${by(p)}" y2="${by(q)}" stroke="${col(p)}" stroke-width="1.2" stroke-dasharray="3 3"/>`}
+ for(const [p,t] of held)o+=`<circle cx="${x(t)}" cy="${by('r')}" r="5" fill="var(--bg)" stroke="${col(p)}" stroke-width="1.6"/>`
+ for(const [p,t,label] of msgs){
+  const cx=x(t),txt=narrow&&label.length>8?label.replace(', done','').replace('Accepts ','✓ ').replace('Opens ',''):label
+  const w=txt.length*7.2,anchor=cx+w/2>W-R?'end':cx-w/2<L?'start':'middle'
+  o+=`<circle cx="${cx}" cy="${by(p)}" r="6" fill="${col(p)}"/>`
+  o+=`<text x="${cx}" y="${by(p)-16}" text-anchor="${anchor}" font-size="13" font-weight="600" fill="currentColor">${txt}</text>`
+ }
+ const step=narrow?20:10
+ for(let t=0;t<=60;t+=step)o+=`<line x1="${x(t)}" x2="${x(t)}" y1="${H-Bm}" y2="${H-Bm+5}" stroke="var(--mute)"/><text x="${x(t)}" y="${H-8}" text-anchor="middle" font-size="13" fill="var(--mute)">${t===0?'0 s':t}</text>`
+ s.innerHTML=o
+}
+const ro=new ResizeObserver(draw);ro.observe(s)
+}
+</script>
+</body>
+</html>

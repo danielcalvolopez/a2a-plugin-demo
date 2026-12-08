@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { PartyId } from '../src/types.ts'
 
@@ -20,7 +20,7 @@ const walk = (dir: string) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) walk(full)
-    else if (entry.name.endsWith('.template.json')) templates.push(full)
+    else if (/\.template\.(json|toml)$/.test(entry.name)) templates.push(full)
   }
 }
 walk('agents')
@@ -29,21 +29,10 @@ const outputs = templates.map((file) => {
   const party = path.relative('agents', file).split(path.sep)[0]
   if (party !== 'a' && party !== 'b') return fail(`Template ${file} is not under agents/a or agents/b.`)
   const url = `http://127.0.0.1:${port}/mcp/${process.env[tokenVars[party]]}`
-  return { out: file.replace('.template.json', '.json'), text: readFileSync(file, 'utf8').replaceAll('{{RELAY_URL}}', url) }
+  return { out: file.replace('.template.', '.'), text: readFileSync(file, 'utf8').replaceAll('{{RELAY_URL}}', url) }
 })
 
 for (const { out, text } of outputs) {
   writeFileSync(out, text)
   console.log(`Wrote ${out}`)
-}
-
-// A party with a private home still needs the macOS login keychain for its subscription sign-in.
-const parties: { home?: string }[] = Object.values(JSON.parse(readFileSync('relay.config.json', 'utf8')).parties)
-for (const { home } of parties) {
-  if (!home || process.platform !== 'darwin') continue
-  const link = path.join(home, 'Library', 'Keychains')
-  if (existsSync(link)) continue
-  mkdirSync(path.dirname(link), { recursive: true })
-  symlinkSync(path.join(process.env.HOME ?? '', 'Library', 'Keychains'), link)
-  console.log(`Linked ${link} to the login keychain`)
 }

@@ -8,7 +8,7 @@
     {
       "name": "a2a-relay",
       "source": "./plugins/a2a-relay",
-      "description": "Read-only view of the local agent relay demo from your own Claude Code."
+      "description": "Read-only view of the local agent relay demo from your own Claude Code or Codex."
     }
   ]
 }

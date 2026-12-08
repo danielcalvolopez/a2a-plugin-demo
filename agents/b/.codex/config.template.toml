@@ -1,0 +1,41 @@
+# Party b (Codex CLI). pnpm setup-agents writes config.toml from this file.
+# Codex reads it because the relay sets HOME=agents/b, so CODEX_HOME is agents/b/.codex.
+
+cli_auth_credentials_store = "file"
+forced_login_method = "chatgpt"
+approval_policy = "never"
+sandbox_mode = "read-only"
+web_search = "disabled"
+project_doc_max_bytes = 0
+
+[history]
+persistence = "none"
+
+[features]
+shell_tool = false
+apps = false
+plugins = false
+hooks = false
+multi_agent = false
+browser_use = false
+browser_use_external = false
+in_app_browser = false
+computer_use = false
+image_generation = false
+sleep_tool = false
+memories = false
+
+[agents]
+enabled = false
+
+[skills]
+include_instructions = false
+
+[skills.bundled]
+enabled = false
+
+[mcp_servers.relay]
+url = "{{RELAY_URL}}"
+required = true
+enabled_tools = ["check_messages", "send_message", "save_notes"]
+default_tools_approval_mode = "approve"

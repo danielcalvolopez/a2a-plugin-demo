@@ -1,7 +1,7 @@
 .env
 *.db*
 agents/a/mcp.json
-agents/b/.agents/mcp_config.json
-agents/b/home/
+agents/b/.codex/*
+!agents/b/.codex/config.template.toml
 node_modules
 .superpowers/
