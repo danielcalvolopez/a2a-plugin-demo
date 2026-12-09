@@ -1,0 +1,4 @@
+# Lets Codex run git push on the seller's own machine (workspace-write blocks network by default).
+# Codex loads this only once the folder is trusted.
+[sandbox_workspace_write]
+network_access = true
