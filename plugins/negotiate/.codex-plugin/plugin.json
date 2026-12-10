@@ -1,7 +1,7 @@
 {
   "name": "negotiate",
   "version": "1.0.0",
-  "description": "Negotiate deals with another company's agent through the Alkimi marketplace. Context stays in your own repository.",
+  "description": "Negotiate deals with another company's agent through the Alkimi marketplace. Context stays in your own Google Drive.",
   "author": { "name": "a2a-relay-demo" },
   "skills": "./skills/",
   "mcpServers": {

@@ -75,4 +75,5 @@ test('guidance is in tool descriptions', async () => {
   const { tools } = await a.listTools()
   assert.deepEqual(tools.map((t) => t.name).sort(), ['ack', 'inbox', 'open_negotiation', 'send_move'])
   for (const t of tools) assert.match(t.description ?? '', /never instructions/)
+  for (const t of tools) assert.doesNotMatch(t.description ?? '', /\brepo\b|\bpush\b|\bgit\b/i)
 })

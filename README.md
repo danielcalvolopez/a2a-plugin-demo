@@ -104,14 +104,17 @@ ngrok http --url=$NGROK_DOMAIN 4317          # public URL for the cloud runs
 
 Panel: `http://127.0.0.1:4317/panel/<ADMIN_TOKEN>`. To run without real wakes: `MARKET_CONFIG=marketplace.local.json pnpm start`, then `pnpm play`.
 
-**A (Claude Code), from any folder:**
+**A (Claude Code), inside a clone of `poc-buyer-context`:**
+
+The plugin in `plugins/negotiate` now ships the Drive skill, so don't load it here. The context repo carries the git skill (`.claude/skills/negotiate`, copied from `context-template/skill-git/SKILL.md` by `scripts/setup-context.ts`). Connect the marketplace directly:
 
 ```sh
-ENABLE_CLAUDEAI_MCP_SERVERS=false NEGOTIATE_URL=http://127.0.0.1:4317/mcp/$PARTY_A_TOKEN \
-  claude --plugin-dir <this repo>/plugins/negotiate
+cd poc-buyer-context
+claude mcp add --transport http market http://127.0.0.1:4317/mcp/$PARTY_A_TOKEN
+ENABLE_CLAUDEAI_MCP_SERVERS=false claude
 ```
 
-`ENABLE_CLAUDEAI_MCP_SERVERS=false` stops the claude.ai marketplace connector from loading alongside the plugin. Outside a context repo, the skill keeps its clone in `~/.negotiate/context` and asks for the repo name the first time. Adding `~/.negotiate` to Claude Code's allowed directories removes the edit prompt.
+`ENABLE_CLAUDEAI_MCP_SERVERS=false` stops the claude.ai marketplace connector from loading alongside it.
 
 **B (Codex) on its own machine:** clone `poc-seller-context`, then
 
@@ -120,4 +123,4 @@ codex mcp add market --url https://<NGROK_DOMAIN>/mcp --bearer-token-env-var NEG
 cd poc-seller-context && NEGOTIATE_TOKEN=<PARTY_B_TOKEN> codex "status of my negotiations"
 ```
 
-The repo's `AGENTS.md` points Codex at the skill. With access to this repo, `codex plugin marketplace add <this repo>` installs the plugin instead.
+The repo's `AGENTS.md` points Codex at the git skill in the repo. Don't install the plugin from this repo for this variant: it now carries the Drive skill.

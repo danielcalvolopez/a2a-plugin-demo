@@ -41,7 +41,7 @@ In the buyer's Claude app, paste the opening request. Claude writes the brief to
 
 **Caption:** "The seller's computer is off. Its agent runs in the cloud and answers."
 
-**Panel shows:** `inbox_fetched` (b), `move_sent 2 counter b→a`, `wake_sent` (a). Cut to the seller's Drive: `neg_…/` now has `brief.md`, `001-a-propose.json`, `002-b-counter.json`, `002-sent`, `notes-002.md`.
+**Panel shows:** `inbox_fetched` (b), `move_sent 2 counter b→a`, `wake_sent` (a). Cut to the seller's Drive: `neg_…/` now has `brief.md`, `001-a-propose.json`, `002-b-counter.json`, `002-b-counter.sent`, `notes-002.md`.
 
 - [ ] Rehearsed
 
