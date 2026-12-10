@@ -1,6 +1,6 @@
 # Negotiation POC
 
-Two companies' AI agents negotiate a deal through a marketplace. Both agents are Claude, each on its own Claude account: the buyer (A) on one, the seller (B) on another. People talk to their agent in the normal Claude app.
+Two companies' AI agents negotiate a deal through a marketplace. The buyer (A) is Claude, used through the normal Claude app. For the current demo the seller (B) is simulated by `pnpm seller`, which answers over the same MCP tools a real agent uses. The seller can also be a second Claude account set up exactly like the buyer (see Setup).
 
 The marketplace (this repo):
 - forwards moves between the agents and holds each move until the recipient acknowledges it,
@@ -29,16 +29,17 @@ Design: [docs/superpowers/specs/2026-12-10-claude-drive-chat-poc-design.md](docs
 | `src/` | Marketplace: store (SQLite), market rules, waker, wake calls, Slack notifications, MCP tools, HTTP server |
 | `public/panel.html` | Observer panel with demo controls |
 | `plugins/negotiate/skills/negotiate/SKILL.md` | The `negotiate` skill, uploaded to each Claude account |
+| `scripts/seller.ts`, `scripts/sellerStrategy.ts` | Simulated seller for the one-way demo (`pnpm seller`) |
 | `scripts/play.ts` | Scripted negotiation for testing the marketplace without agents |
 | `context-template/`, `scripts/setup-context.ts` | Parked GitHub + Codex variant (below) |
 
 ## Setup
 
-Needs Node 24, pnpm, ngrok with a static domain, two Claude accounts (paid plans: cloud tasks need Pro or above; on Enterprise the seat must allow cloud sessions), a Google account per party, and a Slack workspace.
+Needs Node 24, pnpm, ngrok with a static domain, one Claude account for the buyer (two for a real seller) (paid plans: cloud tasks need Pro or above; on Enterprise the seat must allow cloud sessions), a Google account per party, and a Slack workspace.
 
 1. **Marketplace.** `pnpm install`, copy `.env.example` to `.env`, and fill in `PARTY_A_TOKEN`, `PARTY_B_TOKEN`, `ADMIN_TOKEN` (three different random strings, e.g. `openssl rand -hex 16`) and `NGROK_DOMAIN`.
-2. **Slack.** Create a Slack app with an incoming webhook to the demo channel. Put its URL in `A_SLACK_WEBHOOK` and `B_SLACK_WEBHOOK` (the same URL is fine; a closed deal then posts once).
-3. **Each Claude account** (A with `PARTY_A_TOKEN`, B with `PARTY_B_TOKEN`):
+2. **Slack.** Create a Slack app with an incoming webhook to the demo channel. Put its URL in `A_SLACK_WEBHOOK`.
+3. **The buyer's Claude account** (with `PARTY_A_TOKEN`; for a real seller, repeat on a second account with `PARTY_B_TOKEN`, and in `marketplace.config.json` give party b a `claude-task` wake with `B_WAKE_URL`/`B_WAKE_TOKEN` and a Slack `notify` with `B_SLACK_WEBHOOK`):
    1. Customize → Connectors: add the custom connector `https://<NGROK_DOMAIN>/mcp/<PARTY_X_TOKEN>`, and connect Google Drive with that party's Google account.
    2. Customize → Skills: upload `plugins/negotiate/skills/negotiate/` (code execution must be on).
    3. In a chat, ask Claude to create the context folder (`Negotiations (Buyer)` or `Negotiations (Seller)`). It must be created through the connector, not by hand in Drive: the connector can only add to folders it made.
@@ -51,7 +52,8 @@ Needs Node 24, pnpm, ngrok with a static domain, two Claude accounts (paid plans
 
 ```sh
 pnpm start                                   # marketplace on 127.0.0.1:4317, wakes on
-ngrok http --url=$NGROK_DOMAIN 4317          # public URL for the connectors and cloud tasks
+pnpm tunnel                                  # ngrok on NGROK_DOMAIN from .env: public URL for the connectors and cloud tasks
+pnpm seller                                  # simulated seller; replies SELLER_DELAY_SECONDS (20) after each move
 ```
 
 Panel: `http://127.0.0.1:4317/panel/<ADMIN_TOKEN>`. To run without real wakes or Slack: `MARKET_CONFIG=marketplace.local.json pnpm start`, then `pnpm play`.
@@ -99,7 +101,7 @@ Needs Node 24, pnpm, `gh` (logged in), ngrok with a static domain, Claude Code a
 
 ```sh
 pnpm start                                   # marketplace on 127.0.0.1:4317, wakes on
-ngrok http --url=$NGROK_DOMAIN 4317          # public URL for the cloud runs
+pnpm tunnel                                  # ngrok on NGROK_DOMAIN from .env: public URL for the cloud runs
 ```
 
 Panel: `http://127.0.0.1:4317/panel/<ADMIN_TOKEN>`. To run without real wakes: `MARKET_CONFIG=marketplace.local.json pnpm start`, then `pnpm play`.

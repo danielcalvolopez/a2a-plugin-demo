@@ -6,7 +6,9 @@
     "start": "node src/main.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "play": "node scripts/play.ts"
+    "play": "node scripts/play.ts",
+    "seller": "node scripts/seller.ts",
+    "tunnel": "set -a && . ./.env && ngrok http --url=$NGROK_DOMAIN ${MARKET_PORT:-4317}"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

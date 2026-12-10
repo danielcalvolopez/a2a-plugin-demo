@@ -20,7 +20,13 @@ function resolveEnv(value: unknown, env: NodeJS.ProcessEnv): unknown {
 
 export function loadConfig(file: string, env: NodeJS.ProcessEnv): Config {
   const dir = path.dirname(path.resolve(file))
-  const raw = resolveEnv(JSON.parse(fs.readFileSync(file, 'utf8')), env) as Pick<Config, 'parties' | 'limits'>
+  const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+  // Slack is optional: a party whose webhook env var is unset just gets no notifications.
+  for (const p of Object.values(parsed.parties) as Array<{ notify?: { webhookUrl?: string } }>) {
+    const ref = p.notify?.webhookUrl
+    if (ref?.startsWith('env:') && !env[ref.slice(4)]) delete p.notify
+  }
+  const raw = resolveEnv(parsed, env) as Pick<Config, 'parties' | 'limits'>
   if (raw.parties.a.token === raw.parties.b.token) throw new Error('Party tokens must be distinct')
   const adminToken = requireEnv(env, 'ADMIN_TOKEN')
   if ([raw.parties.a.token, raw.parties.b.token].includes(adminToken)) {

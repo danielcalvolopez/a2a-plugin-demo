@@ -44,3 +44,10 @@ test('wake kind none needs no env', () => {
   const c = loadConfig(write(raw({ kind: 'none' })), { PARTY_A_TOKEN: 'ta', PARTY_B_TOKEN: 'tb', ADMIN_TOKEN: 'adm' })
   assert.deepEqual(c.parties.a.wake, { kind: 'none' })
 })
+
+test('a Slack notify whose webhook env var is unset is dropped, not an error', () => {
+  const withNotify = raw()
+  Object.assign(withNotify.parties.a, { notify: { kind: 'slack', webhookUrl: 'env:A_SLACK_WEBHOOK' } })
+  assert.equal(loadConfig(write(withNotify), env).parties.a.notify, undefined)
+  assert.deepEqual(loadConfig(write(withNotify), { ...env, A_SLACK_WEBHOOK: 'https://hooks/x' }).parties.a.notify, { kind: 'slack', webhookUrl: 'https://hooks/x' })
+})
