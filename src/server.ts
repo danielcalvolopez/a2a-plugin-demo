@@ -5,9 +5,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { makeFire } from './fire.ts'
 import { Market } from './market.ts'
+import { makeNotify } from './notify.ts'
 import { handleMcp } from './mcp.ts'
 import { Store } from './store.ts'
-import type { Config, PartyId } from './types.ts'
+import type { Config, Notice, PartyId } from './types.ts'
 import { Waker } from './waker.ts'
 import type { Fire } from './waker.ts'
 
@@ -36,9 +37,11 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-export async function startServer(config: Config, fire: Fire = makeFire(config)): Promise<App> {
+export async function startServer(config: Config, fire: Fire = makeFire(config), notify?: (n: Notice) => Promise<void>): Promise<App> {
   const store = new Store(config.dbPath)
   const market = new Market(config, store)
+  const sendNotice = notify ?? makeNotify(config, store)
+  market.onNotice = (n) => void sendNotice(n)
   const waker = new Waker(config, store, market, fire)
   const partyForToken = (token: string | undefined): PartyId | null =>
     !token ? null : token === config.parties.a.token ? 'a' : token === config.parties.b.token ? 'b' : null

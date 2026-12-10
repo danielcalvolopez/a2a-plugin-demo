@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { MoveRow, Store } from './store.ts'
-import type { Config, MoveType, Negotiation, NegotiationStatus, PartyId, PendingMove, Terms } from './types.ts'
+import type { Config, MoveType, Negotiation, NegotiationStatus, Notice, PartyId, PendingMove, Terms } from './types.ts'
 
 export class MarketError extends Error {}
 
@@ -35,6 +35,7 @@ const toPending = (m: MoveRow): PendingMove => ({
 
 export class Market {
   onChange: () => void = () => {}
+  onNotice: (n: Notice) => void = () => {}
   private config: Config
   private store: Store
   private now: () => number
@@ -62,6 +63,7 @@ export class Market {
       this.store.addEvent('move_sent', party, id, `1 propose ${party}→${counterparty}`)
     })
     this.onChange()
+    this.onNotice({ kind: 'move', to: counterparty, from: party, negotiation: id, move: 1, type: 'propose' })
     return { negotiation: id, move: 1 }
   }
 
@@ -109,7 +111,11 @@ export class Market {
       if (!status.startsWith('awaiting_')) this.store.addEvent('closed', null, n.id, status)
       return { ok: true as const, duplicate: false, status }
     })
-    if (!result.duplicate) this.onChange()
+    if (!result.duplicate) {
+      this.onChange()
+      this.onNotice({ kind: 'move', to: other(party), from: party, negotiation: input.negotiation, move: input.move, type: input.type })
+      if (!result.status.startsWith('awaiting_')) this.onNotice({ kind: 'closed', negotiation: input.negotiation, status: result.status })
+    }
     return result
   }
 

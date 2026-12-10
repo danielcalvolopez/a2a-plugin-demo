@@ -47,6 +47,8 @@ export type EventType =
   | 'wake_paused'
   | 'wake_resumed'
   | 'wake_timeout_forced'
+  | 'notify_sent'
+  | 'notify_failed'
 
 export interface MarketEvent {
   id: number
@@ -62,12 +64,19 @@ export type WakeConfig =
   | { kind: 'github-dispatch'; repo: string; token: string }
   | { kind: 'none' }
 
+export type NotifyConfig = { kind: 'slack'; webhookUrl: string }
+
 export interface PartyConfig {
   label: string
   vendor: string
   token: string
   wake: WakeConfig
+  notify?: NotifyConfig
 }
+
+export type Notice =
+  | { kind: 'move'; to: PartyId; from: PartyId; negotiation: string; move: number; type: MoveType }
+  | { kind: 'closed'; negotiation: string; status: NegotiationStatus }
 
 export interface Limits {
   maxMoves: number

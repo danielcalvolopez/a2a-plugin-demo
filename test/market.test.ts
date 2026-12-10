@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { Market, MarketError } from '../src/market.ts'
 import { Store } from '../src/store.ts'
-import type { Limits, Terms } from '../src/types.ts'
+import type { Limits, Notice, Terms } from '../src/types.ts'
 import { testConfig } from './helpers.ts'
 
 const T1: Terms = { price_per_unit: 380, units: 30, warranty_months: 12, delivery_date: '2026-12-29' }
@@ -172,4 +172,25 @@ test('your_turn is false while another session holds the move', () => {
   assert.equal(second.negotiations[0].your_turn, false)
   t += 600_000
   assert.equal(market.inbox('b').negotiations[0].your_turn, true)
+})
+
+test('notices: a new move notifies the recipient, a close notifies once', () => {
+  const notices: Notice[] = []
+  market.onNotice = (n) => notices.push(n)
+  const { negotiation } = market.open('a', T1)
+  market.send('b', { negotiation, move: 2, type: 'accept', terms: T1 })
+  assert.deepEqual(notices, [
+    { kind: 'move', to: 'b', from: 'a', negotiation, move: 1, type: 'propose' },
+    { kind: 'move', to: 'a', from: 'b', negotiation, move: 2, type: 'accept' },
+    { kind: 'closed', negotiation, status: 'accepted' },
+  ])
+})
+
+test('notices: a duplicate resend notifies nothing', () => {
+  const { negotiation } = market.open('a', T1)
+  market.send('b', { negotiation, move: 2, type: 'counter', terms: T2 })
+  const notices: Notice[] = []
+  market.onNotice = (n) => notices.push(n)
+  market.send('b', { negotiation, move: 2, type: 'counter', terms: T2 })
+  assert.deepEqual(notices, [])
 })
