@@ -4,7 +4,7 @@ import type { Config } from './types.ts'
 const TIMEOUT_MS = 15_000
 
 const claudeText = (wakeId: string) =>
-  `Wake ${wakeId}. Pending negotiation moves are waiting at the marketplace. Follow the negotiate skill in unattended mode and push to main.`
+  `Wake ${wakeId}. Pending negotiation moves are waiting at the marketplace. Follow the negotiate skill in unattended mode.`
 
 async function failure(res: Response): Promise<FireResult> {
   const retryAfterSeconds = Number(res.headers.get('retry-after')) || undefined

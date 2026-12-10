@@ -10,7 +10,7 @@
     },
     "b": {
       "label": "Seller (Brightside Refurb)",
-      "vendor": "Codex",
+      "vendor": "Claude",
       "token": "env:PARTY_B_TOKEN",
       "wake": {
         "kind": "none"

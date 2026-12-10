@@ -34,6 +34,7 @@ test('claude task call shape', async () => {
   const text: string = JSON.parse(String(init.body)).text
   assert.match(text, /wk_abc123/)
   assert.match(text, /unattended/)
+  assert.doesNotMatch(text, /push|main|git/i)
 })
 
 test('github dispatch call shape', async () => {
