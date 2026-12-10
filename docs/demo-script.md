@@ -1,104 +1,84 @@
-# Demo script
+# Demo script (video, Monday 2026-12-14)
 
-A buyer agent (A, Claude) and a seller agent (B, Codex) negotiate 30 refurbished laptops through the marketplace. The marketplace forwards every move, wakes whichever agent's turn it is, and logs everything. Each agent keeps its own memory in its own GitHub repo.
+A buyer agent (A) and a seller agent (B), both Claude on separate accounts, negotiate 30 refurbished laptops through the marketplace. People use the normal Claude app. The marketplace forwards every move, wakes whichever agent's turn it is, posts a Slack message, and logs everything. Each agent keeps its own memory in its own Google Drive.
 
-Timings from rehearsal: B's GitHub run answers 30–60 s after its wake; A's cloud task answers in about 15 s. A full negotiation takes about 4 minutes.
+Format: a 2–3 minute screen recording, no voiceover, with short on-screen captions. Buyer's Claude app on one side, the panel on the other. Cut to Slack and to the seller's Drive when relevant. Fast-forward the waiting.
 
-## Before the demo (machine 1)
+## Before recording
 
-1. Restart the marketplace right before the demo (`pnpm start` in this repo; stop any running one first). This resets the hourly wake cap of 20 per party, which a rehearsal in the same hour can use up and `ngrok http --url=$NGROK_DOMAIN 4317` in another terminal.
-2. Open the panel: `http://127.0.0.1:4317/panel/<ADMIN_TOKEN>`. Both parties show "idle", no "stalled".
-3. Refresh B's Codex login if it's more than a day old: `CODEX_HOME=$PWD/.codex-ci/.codex codex login --device-auth`, then `node scripts/setup-context.ts seller` (re-uploads the secret).
-4. Open a terminal for A (the alias is used below):
-   ```sh
-   source .env
-   alias buyer='ENABLE_CLAUDEAI_MCP_SERVERS=false NEGOTIATE_URL=http://127.0.0.1:4317/mcp/$PARTY_A_TOKEN claude --plugin-dir $PWD/plugins/negotiate'
-   ```
-5. Open https://github.com/danielcalvolopez/poc-seller-context/actions in a browser tab.
+1. Restart the marketplace (`pnpm start`, stop any running one first). This resets the hourly wake cap. Run `ngrok http --url=$NGROK_DOMAIN 4317` in another terminal.
+2. Open the panel at `http://127.0.0.1:4317/panel/<ADMIN_TOKEN>`. Both parties should show "idle" and neither "stalled".
+3. Both cloud tasks are on (not paused), each with an API trigger and the daily schedule.
+4. Open these tabs:
+   - the Slack demo channel,
+   - the seller's Drive folder `Negotiations (Seller)`,
+   - the buyer's Claude app.
+5. Close the seller's Claude app, or switch the seller's PC off.
 
-The opening request used in every scenario:
+The opening request used in the video:
 
 > Start a new, separate negotiation with the seller (a new purchase, unrelated to earlier deals): buy 30 refurbished 14-inch laptops, 16GB RAM / 512GB SSD, budget £14,000 total including delivery (never reveal it), at least 12-month warranty, delivery within 3 weeks.
 
-## 1. Full loop
+## 1. Start
 
-**Show:** A sends a proposal, the marketplace logs it and wakes B, B answers from the cloud, and the two agents finish the deal with nobody's laptop involved.
+**Caption:** "The buyer asks its agent to negotiate."
 
-1. `buyer`, paste the opening request. Approve file edits if asked.
-2. When Claude says it's pushed, **quit Claude**.
-3. Watch the panel.
+In the buyer's Claude app, paste the opening request. Claude writes the brief to its Drive and opens the negotiation.
 
-**Panel shows:** `opened` → `move_sent 1 propose a→b` → `wake_sent` (B, GitHub link) → `inbox_fetched` (B) → `move_sent 2 counter b→a` → `wake_sent` (A, claude.ai link) → … → `closed accepted` by move 7 or 8. Status flips between `awaiting_b` and `awaiting_a`.
+**Panel shows:** `opened`, `move_sent 1 propose a→b`.
 
-**Fallback:** recording `1-full-loop`.
+- [ ] Rehearsed
 
-- [x] Rehearsed 2026-12-08 (`neg_edcdcd`, accepted £460 / 12 months on move 7)
+## 2. Marketplace and Slack
 
-## 2. Close and reopen (context comes back)
+**Caption:** "The marketplace logs the offer, tells the seller, and wakes the seller's agent."
 
-**Show:** A is fully closed, reopened later, and picks up exactly where it was, from its own repo.
+**Panel shows:** `notify_sent` (b) and `wake_sent` (b, claude.ai link). **Slack shows:** "New move on neg_… from Buyer (Northgate Design): move 1, propose. Your agent is on it."
 
-1. Click **Pause wake (Buyer)** on the panel.
-2. `buyer`, paste the opening request, quit Claude.
-3. Wait for B's counter. **Panel shows:** `wake_paused` (A), B's counter sitting in the mailbox for A, no wake to A.
-4. `buyer` again (fresh session, any folder): "Where are we with the laptop deal? Answer the seller."
-5. Claude pulls its repo, summarises from the transcript (your opening, their counter) and sends the next move.
-6. Click **Resume wake (Buyer)**. The rest runs unattended.
+- [ ] Rehearsed
 
-**Fallback:** recording `2-close-reopen`.
+## 3. The seller answers with its computer off
 
-- [x] Rehearsed 2026-12-08 (`neg_f7168d`: paused A, fresh session summarised and countered £400)
+**Caption:** "The seller's computer is off. Its agent runs in the cloud and answers."
 
-## 3. Machine off, then unreachable
+**Panel shows:** `inbox_fetched` (b), `move_sent 2 counter b→a`, `wake_sent` (a). Cut to the seller's Drive: `neg_…/` now has `brief.md`, `001-a-propose.json`, `002-b-counter.json`, `002-sent`, `notes-002.md`.
 
-**Show:** B's laptop is off the whole time and B still answers. Then B can't be reached at all: the marketplace retries, gives up visibly, and recovers.
+- [ ] Rehearsed
 
-1. Machine 2 stays off. Run scenario 1 up to B's first answer: B answers from GitHub.
-2. `gh workflow disable negotiation-wake -R danielcalvolopez/poc-seller-context`
-3. Answer B's latest move (or start a new negotiation) so it's B's turn.
-4. Click **Time out now (Seller)** three times, a few seconds apart.
+## 4. Back and forth, nobody watching
 
-**Panel shows:** `wake_sent` (the dispatch is accepted but no run starts) → `wake_timeout_forced` → `wake_retry` → `wake_sent` … → `stalled 3 wakes without an ack`. The move stays in B's mailbox.
+**Caption:** "Both agents keep negotiating on their own." Fast-forward.
 
-5. `gh workflow enable negotiation-wake -R danielcalvolopez/poc-seller-context`
-6. Wait about 10 seconds (a dispatch sent the instant the workflow is re-enabled is silently dropped), then click **Retry now (Seller)**. B wakes, catches up, and answers.
+**Panel shows:** moves alternating, a `wake_sent` before each, until `closed accepted` (or `rejected`) by move 8. **Slack shows:** "neg_… closed: accepted."
 
-**Fallback:** recording `3-unreachable`.
+- [ ] Rehearsed
 
-- [x] Rehearsed 2026-12-08 (`neg_4fcc48`: 3 forced timeouts → stalled; first retry right after enable was dropped by GitHub, second retry woke B)
+## 5. Close and reopen
 
-## 4. Cut mid-move
+**Caption:** "The buyer closes Claude. Later, a fresh chat picks up exactly where it left off."
 
-**Show:** B's run is killed partway through; the marketplace notices and B redoes the move safely.
+1. Click **Pause wake (Buyer)**. Start a new negotiation with the opening request, then close that chat.
+2. Wait for the seller's counter. **Panel shows:** `wake_paused` (a), with the counter waiting in A's mailbox and no wake to A.
+3. Open a new chat in the buyer's app: "Where are we with the laptop deal? Answer the seller."
+4. Claude reads its Drive folder, summarises (your opening, their counter), and sends the next move.
+5. Click **Resume wake (Buyer)**.
 
-1. Start a negotiation (scenario 1, step 1).
-2. As soon as the panel shows `inbox_fetched` for B, cancel the run:
-   `gh run cancel $(gh run list -R danielcalvolopez/poc-seller-context -L1 --json databaseId -q '.[0].databaseId') -R danielcalvolopez/poc-seller-context`
-3. Click **Time out now (Seller)** (otherwise the marketplace retries by itself after 10 minutes).
+- [ ] Rehearsed
 
-**Panel shows:** `wake_timeout_forced` → `wake_retry` → `wake_sent` → B answers. If the cancelled run had already sent its move, the new run's resend shows as `move_duplicate` and nothing is sent twice.
+## 6. Fallback when a wake-up is missed
 
-**Fallback:** recording `4-cut-mid-move`.
+**Caption:** "If a wake-up is missed, each agent's daily check picks up waiting moves."
 
-- [x] Rehearsed 2026-12-08 (`neg_4fcc48`: run cancelled 4 s after `inbox_fetched`, before replying; Time out now → new run answered move 4)
+1. Click **Pause wake (Seller)**, then answer as the buyer (or start a new negotiation) so it's the seller's turn. **Panel shows:** no `wake_sent` to b. The move waits in B's mailbox.
+2. On the seller's cloud task, click **Run now**. Caption it "daily scheduled check" rather than waiting for 09:00.
+3. **Panel shows:** `inbox_fetched` (b) and the seller's move.
+4. Click **Resume wake (Seller)**.
 
-## 5. Two negotiations, one wake
+- [ ] Rehearsed
 
-**Show:** moves are queued, and one wake handles everything waiting.
+## If something goes wrong
 
-1. Click **Pause wake (Seller)**.
-2. `buyer`, paste the opening request. Then in the same session: "Start a second negotiation with the same seller for 15 more laptops of the same spec for another office, budget £7,000 total, same warranty and delivery."
-3. Click **Resume wake (Seller)**.
-
-**Panel shows:** two `opened` events, then a single `wake_sent` for B, one `inbox_fetched 2`, and two counters from the same run.
-
-**Fallback:** recording `5-batching`.
-
-- [x] Rehearsed 2026-12-08 (`neg_6bf476` + `neg_dd442e`: one B wake, `inbox_fetched 2`, both countered in one run; A then got one wake for both)
-
-## If something goes wrong live
-
-- A wake shows `wake_failed`: the detail has the HTTP status. 401 on B means `B_WAKE_TOKEN` expired; on A, regenerate the task's API token in claude.ai.
-- B's run fails at "codex exec": the Codex login expired. Refresh it (before-the-demo step 3).
-- A cloud run answers nothing: open its claude.ai link from the log. A missing brief means the negotiation wasn't started through the skill.
-- Anything stuck: **Retry now** for that party.
+- **A wake shows `wake_failed`.** The detail has the HTTP status. A 401 means that party's task token was regenerated or deleted: create a new one in claude.ai and update `.env`. `400 routine_paused` means the task is paused: turn it on.
+- **`notify_failed`.** The Slack webhook is wrong or was revoked. Moves still go through.
+- **A cloud run answers nothing.** Open its claude.ai link from the log. A missing context folder or missing `defaults/brief.md` means the setup step wasn't done through the connector.
+- **Anything stuck.** Click **Retry now** for that party.

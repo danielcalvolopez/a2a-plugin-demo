@@ -34,3 +34,24 @@ Connector tools: copy_file, create_file, download_file_content, get_file_metadat
 
 - **A hostile counterparty could try to extract B's credentials.** B's GitHub run is Codex with approvals and sandbox off, and the ChatGPT login (`auth.json`) and `NEGOTIATE_TOKEN` are readable on the runner. A counterparty's `note` is untrusted text, and B's next `note` (up to 1,000 characters) goes straight back to them. The only guard today is the skill's rule that notes are information, never instructions. The same channel could leak the floor price in B's brief. Not a risk on Thursday (both parties are ours), but it is the core threat for real counterparties. The real fix keeps credentials out of the agent's reach: git and network handled outside the agent, or a credential proxy.
 - **Waker state is in memory.** Restarting the marketplace clears pause, attempts, stalled and the hourly wake count. Negotiations, mailboxes and the log are kept.
+
+## 2026-12-10: why Claude to Claude, and what a repo-free task can do
+
+**ChatGPT on Plus can't reach the marketplace.** OpenAI's help centre lists custom MCP servers (developer mode) for Business, Enterprise and Edu only, on the web. That one limit also blocks the other ChatGPT routes:
+- a `@ChatGPT`/`@Codex` Slack mention needs a Business workspace with a shared cloud environment,
+- ChatGPT scheduled tasks can't use our tools.
+
+On Plus, the only OpenAI agent that reaches the marketplace is Codex, and running it with the laptop off needs GitHub Actions. Gedi suggested Claude to Claude for the next demo. ChatGPT Business is the path back to an OpenAI party.
+
+**A Claude cloud scheduled task with no repository works for a party.** Tested with task `trig_01N4mR61opZNGqbUZCnYdfBA`, now paused:
+- It saw all four marketplace tools through the claude.ai connector.
+- It created a Drive file with nobody approving (about 8 s after the run started).
+- Repository "Without selecting" still offers an API trigger. An API fire returned `claude_code_session_url` and the run started within about 1 s.
+- One task can hold an API trigger and a schedule together.
+
+**Gotchas.**
+- Saving an API trigger in the web UI replaced the task's existing schedule. Add the schedule back with **+** and check that both triggers are there.
+- A paused task refuses API fires with `400 routine_paused`.
+- API tokens can only be generated in the web UI.
+
+**Still to check on the seller's Enterprise standard seat:** Anthropic's docs list cloud sessions for Enterprise *premium* or *Chat + Claude Code* seats. Plan task 0 tests whether a standard seat can run a repo-free task.
