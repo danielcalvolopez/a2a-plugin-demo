@@ -36,7 +36,7 @@ const roleDir = path.join(template, role)
 if (fs.existsSync(roleDir)) fs.cpSync(roleDir, dir, { recursive: true })
 const skillDir = path.join(dir, '.claude', 'skills', 'negotiate')
 fs.mkdirSync(skillDir, { recursive: true })
-fs.copyFileSync(path.join(ROOT, 'plugins', 'negotiate', 'skills', 'negotiate', 'SKILL.md'), path.join(skillDir, 'SKILL.md'))
+fs.copyFileSync(path.join(template, 'skill-git', 'SKILL.md'), path.join(skillDir, 'SKILL.md'))
 
 run('git', ['checkout', '-B', 'main'])
 run('git', ['add', '-A'])
