@@ -84,3 +84,15 @@ test('fetch throwing logs notify_failed and resolves', async () => {
   assert.equal(e.type, 'notify_failed')
   assert.match(e.detail ?? '', /ENOTFOUND/)
 })
+
+test('a configured member ID is @mentioned at the start of each message', async () => {
+  const c = config('https://hooks.slack.test/A')
+  c.parties.a.notify = { kind: 'slack', webhookUrl: 'https://hooks.slack.test/A', mention: 'U012ABCDEF' }
+  const { calls, fetchFn } = capture(() => new Response('ok'))
+  await makeNotify(c, new Store(':memory:'), fetchFn)({ ...MOVE, to: 'a', from: 'b' })
+  await makeNotify(c, new Store(':memory:'), fetchFn)(CLOSED)
+  assert.deepEqual(calls.map((x) => JSON.parse(String(x.init.body)).text), [
+    '<@U012ABCDEF> New move on neg_8f3a from Seller (Brightside Refurb): move 3, counter. Your agent is on it.',
+    '<@U012ABCDEF> neg_8f3a closed: accepted.',
+  ])
+})

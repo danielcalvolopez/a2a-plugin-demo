@@ -13,11 +13,16 @@ function message(config: Config, n: Notice): string {
 export function makeNotify(config: Config, store: Store, fetchFn: typeof fetch = fetch): (n: Notice) => Promise<void> {
   return async (n) => {
     const parties: PartyId[] = n.kind === 'move' ? [n.to] : ['a', 'b']
-    const urls = [...new Set(parties.flatMap((p) => config.parties[p].notify?.webhookUrl ?? []))]
+    // One post per distinct webhook; the first party using it decides the @mention.
+    const targets = new Map<string, string | undefined>()
+    for (const p of parties) {
+      const notify = config.parties[p].notify
+      if (notify && !targets.has(notify.webhookUrl)) targets.set(notify.webhookUrl, notify.mention)
+    }
     const party = n.kind === 'move' ? n.to : null
-    const text = message(config, n)
     await Promise.all(
-      urls.map(async (url) => {
+      [...targets].map(async ([url, mention]) => {
+        const text = (mention ? `<@${mention}> ` : '') + message(config, n)
         try {
           const res = await fetchFn(url, {
             method: 'POST',

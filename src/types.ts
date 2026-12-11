@@ -64,7 +64,7 @@ export type WakeConfig =
   | { kind: 'github-dispatch'; repo: string; token: string }
   | { kind: 'none' }
 
-export type NotifyConfig = { kind: 'slack'; webhookUrl: string }
+export type NotifyConfig = { kind: 'slack'; webhookUrl: string; mention?: string }
 
 export interface PartyConfig {
   label: string

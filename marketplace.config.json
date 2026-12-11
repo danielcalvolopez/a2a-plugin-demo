@@ -5,7 +5,7 @@
       "vendor": "Claude",
       "token": "env:PARTY_A_TOKEN",
       "wake": { "kind": "claude-task", "url": "env:A_WAKE_URL", "token": "env:A_WAKE_TOKEN" },
-      "notify": { "kind": "slack", "webhookUrl": "env:A_SLACK_WEBHOOK" }
+      "notify": { "kind": "slack", "webhookUrl": "env:A_SLACK_WEBHOOK", "mention": "env:A_SLACK_MEMBER_ID" }
     },
     "b": {
       "label": "Seller (Brightside Refurb)",

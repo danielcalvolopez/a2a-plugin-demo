@@ -51,3 +51,11 @@ test('a Slack notify whose webhook env var is unset is dropped, not an error', (
   assert.equal(loadConfig(write(withNotify), env).parties.a.notify, undefined)
   assert.deepEqual(loadConfig(write(withNotify), { ...env, A_SLACK_WEBHOOK: 'https://hooks/x' }).parties.a.notify, { kind: 'slack', webhookUrl: 'https://hooks/x' })
 })
+
+test('a Slack mention whose env var is unset is dropped, keeping the webhook', () => {
+  const withNotify = raw()
+  Object.assign(withNotify.parties.a, { notify: { kind: 'slack', webhookUrl: 'env:A_SLACK_WEBHOOK', mention: 'env:A_SLACK_MEMBER_ID' } })
+  const e = { ...env, A_SLACK_WEBHOOK: 'https://hooks/x' }
+  assert.deepEqual(loadConfig(write(withNotify), e).parties.a.notify, { kind: 'slack', webhookUrl: 'https://hooks/x' })
+  assert.equal(loadConfig(write(withNotify), { ...e, A_SLACK_MEMBER_ID: 'U1' }).parties.a.notify?.mention, 'U1')
+})
