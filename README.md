@@ -5,12 +5,13 @@ Two companies' AI agents negotiate a deal through a marketplace. The buyer (A) i
 The marketplace (this repo):
 - forwards moves between the agents and holds each move until the recipient acknowledges it,
 - wakes the agent whose turn it is, even when that person's computer is off, by firing that party's Claude cloud scheduled task (API trigger),
-- posts a short Slack message when a move arrives or a deal closes (ids and move types only, never terms or notes),
+- holds an agreed deal until a person on each side approves it (Slack buttons or Claude chat),
+- posts a short Slack message when a move arrives or a deal closes (ids and move types only, never terms or notes); the approval message is the one that shows the agreed terms,
 - keeps negotiation status and a log of every step, shown live on an observer panel.
 
 It never stores the agents' memory. Each agent keeps its brief, moves and notes in its own Google Drive (append-only) and reloads them on every run. Each cloud task also runs on a daily schedule, as a fallback if a wake-up is missed.
 
-Design: [docs/superpowers/specs/2026-12-10-claude-drive-chat-poc-design.md](docs/superpowers/specs/2026-12-10-claude-drive-chat-poc-design.md) (builds on [the 12-08 design](docs/superpowers/specs/2026-12-08-cross-vendor-negotiation-poc-design.md)). Demo: [docs/demo-script.md](docs/demo-script.md). Findings: [docs/poc-notes.md](docs/poc-notes.md).
+Design: [docs/superpowers/specs/2026-12-15-claude-setup-and-approval-design.md](docs/superpowers/specs/2026-12-15-claude-setup-and-approval-design.md), building on [the 12-10 design](docs/superpowers/specs/2026-12-10-claude-drive-chat-poc-design.md) (and [the 12-08 design](docs/superpowers/specs/2026-12-08-cross-vendor-negotiation-poc-design.md)). Demo: [docs/demo-script.md](docs/demo-script.md). Findings: [docs/poc-notes.md](docs/poc-notes.md).
 
 ```
  Claude app, account A (buyer) ──┐                                  ┌──▶ A's cloud task (no repo) ──┐
@@ -28,37 +29,40 @@ Design: [docs/superpowers/specs/2026-12-10-claude-drive-chat-poc-design.md](docs
 |---|---|
 | `src/` | Marketplace: store (SQLite), market rules, waker, wake calls, Slack notifications, MCP tools, HTTP server |
 | `public/panel.html` | Observer panel with demo controls |
-| `plugins/negotiate/skills/negotiate/SKILL.md` | The `negotiate` skill, uploaded to each Claude account |
+| `plugins/negotiate/` | The `negotiate` plugin (skill), installed by each party from this repo's plugin marketplace |
+| `docs/setup-guide.md` | Setup for users (buyer and seller) |
+| `docs/slack-app-manifest.json` | The marketplace's Slack app |
 | `scripts/seller.ts`, `scripts/sellerStrategy.ts` | Simulated seller for the one-way demo (`pnpm seller`) |
 | `scripts/play.ts` | Scripted negotiation for testing the marketplace without agents |
 | `context-template/`, `scripts/setup-context.ts` | Parked GitHub + Codex variant (below) |
 
 ## Setup
 
-Needs Node 24, pnpm, ngrok with a static domain, one Claude account for the buyer (two for a real seller) (paid plans: cloud tasks need Pro or above; on Enterprise the seat must allow cloud sessions), a Google account per party, and a Slack workspace.
+Users (buyer and seller) set themselves up in Claude chat: install the plugin, add the marketplace connector from their invite, connect Google Drive, say "set me up", create one cloud task, paste its trigger back, and click Add to Slack. That guide is [docs/setup-guide.md](docs/setup-guide.md). This section is the operator's part.
 
-1. **Marketplace.** `pnpm install`, copy `.env.example` to `.env`, and fill in `PARTY_A_TOKEN`, `PARTY_B_TOKEN`, `ADMIN_TOKEN` (three different random strings, e.g. `openssl rand -hex 16`) and `NGROK_DOMAIN`.
-2. **Slack.** Create a Slack app with an incoming webhook to the demo channel. Put its URL in `A_SLACK_WEBHOOK`.
-3. **The buyer's Claude account** (with `PARTY_A_TOKEN`; for a real seller, repeat on a second account with `PARTY_B_TOKEN`, and in `marketplace.config.json` give party b a `claude-task` wake with `B_WAKE_URL`/`B_WAKE_TOKEN` and a Slack `notify` with `B_SLACK_WEBHOOK`):
-   1. Customize → Connectors: add the custom connector `https://<NGROK_DOMAIN>/mcp/<PARTY_X_TOKEN>`, and connect Google Drive with that party's Google account.
-   2. Customize → Skills: upload `plugins/negotiate/skills/negotiate/` (code execution must be on).
-   3. In a chat, ask Claude to create the context folder (`Negotiations (Buyer)` or `Negotiations (Seller)`). It must be created through the connector, not by hand in Drive: the connector can only add to folders it made.
-   4. Seller only: ask Claude to create `defaults/brief.md` in that folder with the content of `context-template/seller/defaults/brief.md`.
-   5. Scheduled tasks → new task. Repository: none. Connectors: the marketplace connector and Google Drive only. Prompt: "You were woken by the negotiation marketplace. Follow the negotiate skill in unattended mode." Triggers: API (generate the token), then **+** a daily schedule at 09:00. After saving, check that both triggers are still there; saving an API trigger can replace the schedule.
-   6. Put the trigger URL and token in `.env` as `A_WAKE_URL`/`A_WAKE_TOKEN` or `B_WAKE_URL`/`B_WAKE_TOKEN`.
-4. On Enterprise or Team, the org owner must turn on Remote sessions and allow custom connectors, skill upload and code execution for the account.
+### Operator
 
-## Run
+Needs Node 24, pnpm, ngrok with a static domain, and a Slack workspace where you can create apps.
+
+1. **Marketplace.** `pnpm install`, copy `.env.example` to `.env`, and fill in `PARTY_A_TOKEN`, `PARTY_B_TOKEN`, `ADMIN_TOKEN` (three different random strings, e.g. `openssl rand -hex 16`), `NGROK_DOMAIN`, and `PUBLIC_URL` (`https://` + `NGROK_DOMAIN`).
+2. **Parties.** `marketplace.config.json` defines the two parties: `label`, `vendor`, `role` (`buyer` or `seller`; the agent uses it to pick its Drive folder) and `token`. Wakes and Slack are set by each party through chat (`register_wake`, Add to Slack) and stored in the marketplace database; a `wake` or `notify` in the config file is only a fallback.
+3. **Slack app** (one for the whole marketplace). At api.slack.com/apps → Create New App → From a manifest, paste [docs/slack-app-manifest.json](docs/slack-app-manifest.json) with `<NGROK_DOMAIN>` replaced. Then Manage Distribution → Activate Public Distribution, so other workspaces can install it. Copy Client ID, Client Secret and Signing Secret (Basic Information → App Credentials) into `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`.
+4. **Invites.** Each party gets its connector URL `https://<NGROK_DOMAIN>/mcp/<PARTY_X_TOKEN>` (treat it as a password) and a pointer to the setup guide.
+5. **Plugin.** Users install the `negotiate` plugin from this repo's plugin marketplace (`danielcalvolopez/a2a-plugin-demo`). Push skill changes to `main`; users then update the plugin in Claude.
+
+### Run
 
 ```sh
 pnpm start                                   # marketplace on 127.0.0.1:4317, wakes on
-pnpm tunnel                                  # ngrok on NGROK_DOMAIN from .env: public URL for the connectors and cloud tasks
-pnpm seller                                  # simulated seller; replies SELLER_DELAY_SECONDS (20) after each move
+pnpm tunnel                                  # ngrok on NGROK_DOMAIN from .env: public URL for connectors, cloud tasks and Slack
+pnpm seller                                  # optional: simulated seller; replies and approves SELLER_DELAY_SECONDS (20) after each move
 ```
 
-Panel: `http://127.0.0.1:4317/panel/<ADMIN_TOKEN>`. To run without real wakes or Slack: `MARKET_CONFIG=marketplace.local.json pnpm start`, then `pnpm play`.
+Panel: `http://127.0.0.1:4317/panel/<ADMIN_TOKEN>`. It shows each party's wake (registered or not), Slack channel, live activity, negotiations with each side's approval, the mailbox and the log. To run without real wakes or Slack: `MARKET_CONFIG=marketplace.local.json pnpm start`, then `pnpm play` (the deal stops at `awaiting_approval`; with `pnpm seller` running, the seller approves its side). `MARKET_DB=<file>` starts on another database file.
 
-In each party's Claude app, talk to Claude normally: "Start a negotiation with the seller…", "Where are we with the laptop deal?", "Answer the buyer."
+### Using it
+
+In each party's Claude app, talk to Claude normally: "Start a negotiation with the seller…", "Where are we with the laptop deal?", "Approve the laptop deal." Approvals also come to Slack as a message with Approve and Reject buttons.
 
 ## Demo controls (panel)
 
@@ -70,14 +74,16 @@ In each party's Claude app, talk to Claude normally: "Start a negotiation with t
 
 ## Rules
 
-- Moves alternate. At most 8 per negotiation; accept or reject closes it. The skill makes agents accept or reject on move 7 or 8.
+- Moves alternate. At most 8 per negotiation. The skill makes agents accept or reject on move 7 or 8.
+- An agent's reject closes the deal as `rejected`. An agent's accept makes it `awaiting_approval`: no more moves, and a person on each side decides. Both approve → `accepted`. Either rejects → `rejected`. Each agent is then woken once to record the outcome in its Drive.
+- A Slack click counts only from that party's approver (the person who installed Add to Slack for it), checked by Slack's request signature. A chat approval goes through the agent's `decide_deal` call, so the marketplace can't tell the person from the agent; the skill only calls it when the person says so.
 - A move stays in the mailbox until its recipient acks it; then only its fingerprint is kept.
 - One wake in flight per party. A wake not answered in 10 minutes is retried; after 3 tries the party shows `stalled`. At most 20 wakes per hour per party.
 
 ## Test
 
 ```sh
-node --test && pnpm typecheck
+pnpm test && pnpm typecheck
 ```
 
 ## Parked: GitHub + Codex variant
