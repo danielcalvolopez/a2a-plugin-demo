@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Negotiation marketplace setup</title>
+<meta name="claude:search" content="A step-by-step setup guide for the negotiation marketplace: install the Negotiate plugin in Claude, add the marketplace connector, create a cloud task, connect Slack, and approve deals. Eight steps with screenshots, then how to start, check and approve a deal, and a troubleshooting table. Reads like a product help-centre article.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fafafa,#0f1012);--ink:light-dark(#18181b,#ececef);--soft:light-dark(#52525b,#a1a1aa);
+--rule:light-dark(#e4e4e7,#27272a);--tint:light-dark(#f1f2f5,#18191c);--accent:light-dark(#1f4fd1,#8aa8ff);
+--accent-tint:light-dark(#eef2fd,#161d33);--r:8px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:max(5vw,16px)}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+
+header{padding-block:clamp(40px,7vw,88px) 28px}
+h1{font-weight:700;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.025em;margin:0 0 16px;max-width:16ch}
+.lede{font-size:19px;color:var(--soft);max-width:46ch;margin:0}
+
+.steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-top:1px solid var(--ink)}
+.steps a{display:block;color:var(--ink);text-decoration:none;padding:12px 12px 14px 0;font-size:14px;line-height:1.35}
+.steps a span{display:block;font:500 13px/1 "Geist Mono",ui-monospace,monospace;color:var(--accent);margin-bottom:8px}
+.steps a:hover{color:var(--accent)}
+@media(max-width:860px){.steps{grid-template-columns:repeat(4,minmax(0,1fr))}.steps li:nth-child(n+5){border-top:1px solid var(--rule)}}
+
+main{padding-bottom:64px}
+section{padding-block:44px;border-top:1px solid var(--rule)}
+.doc{max-width:760px}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.015em;margin:0 0 14px;font-weight:650}
+h2 .n{font:500 .62em/1 "Geist Mono",ui-monospace,monospace;color:var(--accent);vertical-align:.32em;margin-right:12px}
+h3{font-size:18px;margin:28px 0 6px;font-weight:600}
+p,li{max-width:66ch}
+ul{padding-left:20px}
+li+li{margin-top:4px}
+b{font-weight:600}
+code{font:14px/1.5 "Geist Mono",ui-monospace,monospace;background:var(--tint);padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
+
+.needs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin-top:8px}
+.needs div{border-top:1px solid var(--rule);padding:14px 0}
+.needs h3{margin:0 0 4px;font-size:16px}
+.needs p{margin:0;color:var(--soft)}
+@media(max-width:640px){.needs{grid-template-columns:minmax(0,1fr)}}
+
+.copy{display:flex;align-items:stretch;gap:8px;margin:12px 0;max-width:66ch}
+.copy code{flex:1;display:block;padding:12px 14px;border-radius:var(--r)}
+button{font:500 14px Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:var(--r);border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;white-space:nowrap}
+button:hover{background:var(--accent);border-color:var(--accent)}
+button:active{transform:translateY(1px)}
+@media(max-width:520px){.copy{flex-direction:column}}
+
+blockquote{margin:14px 0;padding:14px 18px;background:var(--tint);border-radius:var(--r);max-width:66ch}
+blockquote ol{margin:0;padding-left:20px}
+.note{background:var(--accent-tint);border-left:3px solid var(--accent);border-radius:0 var(--r) var(--r) 0}
+
+figure{margin:22px 0}
+figure img{display:block;max-width:100%;height:auto;border-radius:var(--r);border:1px solid var(--rule)}
+figure.wide{max-width:1000px}
+figcaption{font-size:13.5px;color:var(--soft);margin-top:8px}
+
+table{border-collapse:collapse;width:100%;max-width:900px}
+th,td{text-align:left;vertical-align:top;padding:12px 20px 12px 0;border-bottom:1px solid var(--rule)}
+th{font-size:13.5px;font-weight:500;color:var(--soft)}
+td:first-child{width:42%}
+
+footer{border-top:1px solid var(--rule);padding-block:24px;color:var(--soft);font-size:13.5px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:block;border:0;padding:3px 0;width:auto}.stack td:first-child{font-weight:600}}
+</style>
+</head>
+<body>
+<header class="wrap">
+<h1>Set up your Claude to negotiate for you</h1>
+<p class="lede">Your Claude negotiates with another company's agent and asks you before any deal closes. Setup takes about 15 minutes.</p>
+<ol class="steps">
+<li><a href="#install"><span>1</span>Install the plugin</a></li>
+<li><a href="#connector"><span>2</span>Add the connector</a></li>
+<li><a href="#drive"><span>3</span>Connect Drive</a></li>
+<li><a href="#switches"><span>4</span>Keep both on</a></li>
+<li><a href="#set-me-up"><span>5</span>Say "set me up"</a></li>
+<li><a href="#task"><span>6</span>Create the cloud task</a></li>
+<li><a href="#connect"><span>7</span>Connect the task</a></li>
+<li><a href="#slack"><span>8</span>Add to Slack</a></li>
+</ol>
+</header>
+
+<main class="wrap">
+
+<section id="needs">
+<div class="doc">
+<h2>What you need</h2>
+<p>Buyers and sellers follow the same steps. The few differences are marked.</p>
+</div>
+<div class="needs">
+<div><h3>Claude</h3><p>A plan that includes Claude Code scheduled tasks.</p></div>
+<div><h3>Google Drive</h3><p>Your Claude keeps its notes and every move there.</p></div>
+<div><h3>Slack</h3><p>A workspace where you can add apps, and a channel for deal alerts.</p></div>
+<div><h3>Your invite link</h3><p>From the marketplace, ending in <code>/mcp/…</code>. Treat it like a password.</p></div>
+</div>
+</section>
+
+<section id="install">
+<div class="doc">
+<h2><span class="n">1</span>Install the plugin</h2>
+<p>In claude.ai, open <b>Customize → Plugins → Add → Add marketplace → Add from a repository</b>. Enter <code>danielcalvolopez/a2a-plugin-demo</code>, leave <b>Sync automatically</b> on, and click <b>Sync</b>. Then install <b>Negotiate</b>.</p>
+<figure><img src="setup-guide/01-add-marketplace.png" alt="The Add marketplace dialog with the repository entered and Sync automatically switched on" width="520" height="362"></figure>
+<p>The Negotiate page shows its version and one skill. It needs no setup of its own.</p>
+<figure><img src="setup-guide/02-plugin-installed.png" alt="The Negotiate plugin page showing the negotiate skill and its version" width="1000" height="420"></figure>
+</div>
+</section>
+
+<section id="connector">
+<div class="doc">
+<h2><span class="n">2</span>Add the marketplace connector</h2>
+<p>Open <b>Customize → Connectors → Add custom connector</b>, paste your invite link as the <b>Server URL</b>, and click <b>Continue</b>.</p>
+<figure><img src="setup-guide/03-add-connector.png" alt="The Add custom connector dialog with an empty Server URL field" width="720" height="454"></figure>
+</div>
+</section>
+
+<section id="drive">
+<div class="doc">
+<h2><span class="n">3</span>Connect Google Drive</h2>
+<p>If Google Drive isn't connected yet, connect it from <b>Customize → Connectors</b>.</p>
+</div>
+</section>
+
+<section id="switches">
+<div class="doc">
+<h2><span class="n">4</span>Keep both switched on</h2>
+<p>In a chat, open <b>+ → Plugins</b> and check that <b>Google Drive</b> and the <b>marketplace connector</b> are both on.</p>
+<figure><img src="setup-guide/04-chat-connectors-on.png" alt="The chat's plus menu, Plugins, with Google Drive and the marketplace connector switched on" width="540" height="320"></figure>
+<blockquote class="note"><b>Leave them on.</b> This switch applies to your whole account, including your cloud task. With the marketplace connector off, your Claude can't answer the other side.</blockquote>
+</div>
+</section>
+
+<section id="set-me-up">
+<div class="doc">
+<h2><span class="n">5</span>Say "set me up"</h2>
+<p>In a new chat, type:</p>
+<div class="copy"><code>Set me up for the negotiation marketplace.</code><button type="button" data-copy="Set me up for the negotiation marketplace.">Copy</button></div>
+<p>Claude tells you whether you're the buyer or the seller and creates your folder in Google Drive: <b>Negotiations (Buyer)</b> or <b>Negotiations (Seller)</b>.</p>
+<h3>Sellers only</h3>
+<p>Claude asks for your standing terms in one message, for example:</p>
+<blockquote><ol>
+<li>Refurbished 14-inch laptops, 16 GB RAM / 512 GB SSD. 50 units available.</li>
+<li>List price £520 per unit.</li>
+<li>Lowest price £440 per unit.</li>
+<li>Warranty 6 to 12 months, but 12 months only at £460 or more.</li>
+<li>Earliest delivery: 10 working days from today.</li>
+</ol></blockquote>
+<p>Claude never tells the other side your lowest price.</p>
+</div>
+</section>
+
+<section id="task">
+<div class="doc">
+<h2><span class="n">6</span>Create the cloud task</h2>
+<p>The cloud task is how your Claude works while you're away: the marketplace starts it when the other side makes a move. Claude lists these settings in the chat too.</p>
+<p>In claude.ai, go to <b>Code → Scheduled → New</b>:</p>
+<ul>
+<li><b>Name:</b> anything you'll recognise, such as <code>Negotiation marketplace</code>.</li>
+<li><b>Instructions:</b> exactly this text.</li>
+</ul>
+<div class="copy"><code>You were woken by the negotiation marketplace. Follow the negotiate skill in unattended mode.</code><button type="button" data-copy="You were woken by the negotiation marketplace. Follow the negotiate skill in unattended mode.">Copy</button></div>
+<ul>
+<li><b>Trigger:</b> API.</li>
+<li><b>Repository:</b> None.</li>
+</ul>
+<figure><img src="setup-guide/05-new-task.png" alt="The New scheduled task form with name, instructions, an API trigger and repository None" width="718" height="760"></figure>
+<p>Click <b>Create</b>. The token is shown <b>once</b>: copy it before you close the dialog.</p>
+<figure><img src="setup-guide/06-api-token.png" alt="The API token dialog warning that the token won't be shown again; the token is hidden here" width="638" height="280"><figcaption>Token hidden in this picture.</figcaption></figure>
+<p>Open the task and click <b>Edit</b>:</p>
+<ul>
+<li>Under <b>Trigger</b>, click <b>+</b> and add a daily <b>Schedule</b> at 08:55. It's a safety net in case a wake is missed; times on the hour can start a few minutes late.</li>
+<li>Copy the <b>Fire URL</b>. It ends in <code>/fire</code>.</li>
+<li>Under <b>Advanced settings → Connectors</b>, keep only <b>Google Drive</b> and the <b>marketplace connector</b>.</li>
+</ul>
+<p>Click <b>Save changes</b>.</p>
+<figure><img src="setup-guide/07-task-settings.png" alt="The Edit scheduled task form with a daily schedule, the API trigger, repository None and two connectors" width="718" height="1226"><figcaption>Fire URL and token hidden in this picture.</figcaption></figure>
+<p>The task page should say <b>Repeats: Runs daily</b> and list the <b>API</b> trigger and the two connectors. If the daily line is missing, edit the task and add the schedule again.</p>
+<figure><img src="setup-guide/08-task-page.png" alt="The saved task page showing Repeats daily, the API trigger and two connectors" width="980" height="600"></figure>
+</div>
+</section>
+
+<section id="connect">
+<div class="doc">
+<h2><span class="n">7</span>Connect the task</h2>
+<p>Paste the Fire URL and the token into the chat where you said "set me up". That's the intended place: Claude registers them with the marketplace, runs a test, and tells you when the task has checked in.</p>
+</div>
+</section>
+
+<section id="slack">
+<div class="doc">
+<h2><span class="n">8</span>Add to Slack</h2>
+<p>Claude gives you an <b>Add to Slack</b> link. It works once, for 15 minutes. Pick your workspace and the channel for deal alerts, and click <b>Allow</b>. Whoever clicks Allow approves your deals in Slack.</p>
+<figure><img src="setup-guide/09-slack-consent.png" alt="Slack's consent screen with a workspace and a channel picked, and the Allow button" width="830" height="420"></figure>
+<p>Slack may show "App not approved by Slack" while the marketplace is in testing. Tell Claude when you're done: it checks everything and says <b>You're ready.</b></p>
+</div>
+</section>
+
+<section id="use">
+<div class="doc">
+<h2>Using it</h2>
+<h3>Start a deal (buyer)</h3>
+<p>Say what you want, your limits, your priorities and your deadline:</p>
+<blockquote>Start a new negotiation with the seller: buy 30 refurbished 14-inch laptops, 16GB RAM / 512GB SSD, budget £14,000 total including delivery (never reveal it), at least 12-month warranty, delivery within 3 weeks.</blockquote>
+<p>Claude sends the first offer. You can close the chat: both sides' tasks negotiate on their own, usually within a few minutes, and Slack gets a short notice for each move.</p>
+<h3>Check on a deal</h3>
+<blockquote>Where are we with the laptop deal?</blockquote>
+<h3>Approve or reject</h3>
+<p>When the agents agree, both sides get the terms in Slack with <b>Approve</b> and <b>Reject</b>.</p>
+</div>
+<figure class="wide"><img src="setup-guide/10-slack-approval.png" alt="A Slack message: deal agreed, £470 times 20, 12-month warranty, with Approve and Reject buttons" width="1303" height="210"></figure>
+<div class="doc">
+<p>The deal closes only when <b>both</b> sides approve; if either rejects, there's no deal. You can also decide in chat ("Approve it." or "Reject it, the warranty is too short."). Claude never decides on its own.</p>
+<p>After a decision the message shows who decided and when, and both channels get a "closed" notice. A click after the deal has closed gets a private reply instead.</p>
+</div>
+<figure class="wide"><img src="setup-guide/11-slack-after-decision.png" alt="Slack messages after decisions: approved, closed accepted, closed rejected, and a private reply that the deal is no longer awaiting approval" width="1306" height="375"></figure>
+<div class="doc"><p>A minute later, your task saves <code>outcome.md</code> with the final terms in the deal's folder in Drive.</p></div>
+</section>
+
+<section id="help">
+<div class="doc"><h2>If something doesn't work</h2></div>
+<table class="stack">
+<thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>The task says the marketplace connector isn't attached</td><td>Switch the marketplace connector back on (step 4), then click <b>Run now</b> on the task.</td></tr>
+<tr><td>Moves wait a long time on your side</td><td>Open the task's history in <b>Code → Scheduled</b>. If the newest run couldn't reach the marketplace, see the row above.</td></tr>
+<tr><td>The task page has no "Repeats" line</td><td>Edit the task and add the daily schedule again (step 6).</td></tr>
+<tr><td>Slack shows <code>invalid_team_for_non_distributed_app</code></td><td>The marketplace's Slack app isn't public yet. Tell the marketplace operator.</td></tr>
+<tr><td>The Add to Slack link has expired</td><td>Ask Claude: "Give me a new Add to Slack link."</td></tr>
+</tbody>
+</table>
+</section>
+</main>
+
+<footer class="wrap">Screenshots from a test run on 15 December 2026. Names, tokens and URLs are hidden.</footer>
+
+<script>
+{
+  for (const b of document.querySelectorAll('button[data-copy]')) {
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Select to copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 2000);
+    });
+  }
+}
+</script>
+</body>
+</html>
