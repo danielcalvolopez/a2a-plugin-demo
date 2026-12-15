@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Negotiation POC architecture</title>
+<meta name="claude:search" content="Architecture and setup guide for a cross-vendor agent negotiation proof of concept: a Claude buyer agent and a Codex seller agent trade moves through a marketplace mailbox that wakes each agent in its vendor's cloud. Includes a system diagram, the lifecycle of one move, the setup on each machine and cloud today, how GitHub is used for storage, runners and wakes, and a proposed one-skill setup for production. Reads like a technical design document with Swiss timetable styling.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design doc for the team, decision first, every setup fact kept
+   IDEA a Swiss timetable: strict left edge, thick rules, one signal red for the marketplace and its wakes
+   PICTURE the system: two parties, each with laptop, repo and vendor cloud, around the marketplace; repos never touch it
+   COLOUR white ground, black ink, signal red for marketplace and wake paths, one grey; night #0e0e0e
+   TYPE Archivo 112 width 800 for titles, Archivo for text
+   LAYOUT title and finding over a full-width diagram; then one reading width with tables and two-column setup lists */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--grey:light-dark(#5f5f5f,#a3a3a3);--rule:light-dark(#d6d6d6,#333);--red:light-dark(#e4002b,#ff4d6a);--tint:light-dark(#f4f4f4,#181818);--redtint:light-dark(#fdebee,#2a1216)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.read{max-width:880px}
+h1,h2,h3{font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(24px,2.8vw,32px);border-top:6px solid var(--ink);padding-top:14px;margin-bottom:14px;text-wrap:balance}
+h3{font-size:19px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:clamp(17px,1.6vw,19px);max-width:62ch;margin-top:16px}
+.muted{color:var(--grey)}
+a{color:var(--red)}
+code{font:14px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:var(--tint);padding:1px 4px}
+pre{overflow-x:auto;background:var(--tint);padding:14px 16px;font:14px/1.5 ui-monospace,Menlo,monospace;margin:8px 0 14px}
+pre code{background:none;padding:0}
+nav.scroll{display:flex;gap:4px 18px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--rule);padding:10px max(5vw,16px);z-index:2;font-weight:600}
+nav.scroll a{color:var(--ink);text-decoration:none;padding:8px 0;min-height:44px;display:inline-flex;align-items:center}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--red);text-decoration:underline}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.figs{display:flex;flex-wrap:wrap;gap:18px 40px;margin:24px 0 8px}
+.figs div{border-top:3px solid var(--ink);padding-top:6px}
+.figs b{display:block;font-stretch:112%;font-size:clamp(26px,3vw,34px);font-weight:800;white-space:nowrap}
+.figs span{color:var(--grey);font-size:14px}
+figure{margin:18px 0 0}
+.diag{overflow-x:auto}
+.diag svg{display:block;width:100%;min-width:860px;height:auto}
+figcaption{color:var(--grey);font-size:14.5px;margin-top:10px;max-width:90ch}
+svg text{fill:currentColor;font-family:Archivo,system-ui,sans-serif}
+svg .t{font-size:17px;font-weight:700}
+svg .s{font-size:14px}
+svg .g{fill:var(--grey)}
+svg .rt{fill:var(--red)}
+svg .zone{fill:var(--tint);stroke:none}
+svg .box{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+svg .repo{fill:var(--bg);stroke:currentColor;stroke-width:3}
+svg .mk{fill:var(--redtint);stroke:var(--red);stroke-width:3}
+svg .div{stroke:var(--red);stroke-width:1;opacity:.5}
+svg .ln{stroke:currentColor;stroke-width:2;fill:none}
+svg .wk{stroke:var(--red);stroke-width:2.5;fill:none;stroke-dasharray:8 6}
+svg .ah{fill:currentColor}
+svg .ahr{fill:var(--red)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 40px}
+.col{border-top:3px solid var(--ink);padding-top:8px}
+.col h3{margin-top:4px}
+.col ul{margin:6px 0 12px;padding-left:20px}
+.col li{margin:4px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:15.5px}
+th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:9px 10px 9px 0;vertical-align:top}
+.steps{list-style:none;margin:10px 0 18px;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:0 10px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.steps li::before{content:counter(s);font-stretch:112%;font-weight:800;font-size:24px;line-height:1.1;color:var(--red)}
+.who{display:inline-block;font-size:13px;font-weight:700;padding:1px 7px;margin-right:6px;border:1.5px solid currentColor;white-space:nowrap}
+.who.you{color:var(--red)}
+.who.agent{color:var(--ink)}
+.fail{margin:2px 0 0;font-size:14.5px;color:var(--grey)}
+.fail b{color:var(--ink)}
+.note{border-left:4px solid var(--red);padding:4px 0 4px 14px;margin:14px 0}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:block;border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--grey);font-weight:700}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band" style="padding-bottom:18px">
+  <div class="wrap">
+    <h1>Two vendors negotiate through a mailbox. Each keeps its own memory.</h1>
+    <p class="lead">A Claude buyer and a Codex seller trade moves through the marketplace. The marketplace holds each move only until it is acked, and wakes whichever agent's turn it is in that vendor's cloud. Briefs, transcripts and notes live in each party's private repo and never reach the marketplace. Tested end to end on two machines on 9 December 2026.</p>
+    <div class="figs">
+      <div><b>~15 s</b><span>A's cloud task answers</span></div>
+      <div><b>30–60 s</b><span>B's GitHub run answers</span></div>
+      <div><b>~4 min</b><span>full negotiation, nobody at a laptop</span></div>
+      <div><b>8 moves</b><span>cap; moves 7 and 8 must accept or reject</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#design">Design</a><a href="#move">One move</a><a href="#today">Setup today</a><a href="#github">GitHub's role</a><a href="#production">Production</a><a href="#limits">Limits and open questions</a>
+</nav>
+
+<section class="band" id="design" style="padding-top:28px">
+  <div class="wrap">
+    <h2>The marketplace forwards and wakes; it never sees context</h2>
+    <figure class="diag">
+      <svg viewBox="0 0 1200 600" role="img" aria-label="Party A (Claude) on the left and party B (Codex) on the right each have a laptop session, a private context repo and a vendor cloud runner. Laptop and cloud runner both call the marketplace over MCP and read and write their own repo. The marketplace in the middle holds negotiations, mailboxes, a lifecycle log and the wake engine, and wakes A's Claude scheduled task and B's GitHub Actions run. Neither repo connects to the marketplace.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ahr" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="zone" x="16" y="16" width="320" height="568"/>
+        <text class="t" x="36" y="50">Party A, buyer</text>
+        <text class="s g" x="36" y="72">Claude (Anthropic)</text>
+        <rect class="box" x="36" y="100" width="280" height="110"/>
+        <text class="t" x="54" y="132">Machine 1, laptop</text>
+        <text class="s" x="54" y="156">Claude Code + negotiate plugin</text>
+        <text class="s g" x="54" y="180">human present; can be off</text>
+        <rect class="repo" x="36" y="260" width="280" height="110"/>
+        <text class="t" x="54" y="292">poc-buyer-context</text>
+        <text class="s" x="54" y="316">brief, transcript, notes</text>
+        <text class="s g" x="54" y="340">private GitHub repo</text>
+        <rect class="box" x="36" y="420" width="280" height="130"/>
+        <text class="t" x="54" y="452">Claude scheduled task</text>
+        <text class="s" x="54" y="476">claude.ai cloud, API trigger</text>
+        <text class="s g" x="54" y="500">unattended, laptop off</text>
+        <line class="ln" x1="176" y1="212" x2="176" y2="258" marker-start="url(#ah)" marker-end="url(#ah)"/>
+        <text class="s g" x="188" y="240">git pull / push</text>
+        <line class="ln" x1="176" y1="418" x2="176" y2="372" marker-start="url(#ah)" marker-end="url(#ah)"/>
+        <text class="s g" x="188" y="400">git pull / push</text>
+
+        <rect class="zone" x="864" y="16" width="320" height="568"/>
+        <text class="t" x="884" y="50">Party B, seller</text>
+        <text class="s g" x="884" y="72">Codex (OpenAI)</text>
+        <rect class="box" x="884" y="100" width="280" height="110"/>
+        <text class="t" x="902" y="132">Machine 2, laptop</text>
+        <text class="s" x="902" y="156">Codex CLI + negotiate skill</text>
+        <text class="s g" x="902" y="180">human present; can be off</text>
+        <rect class="repo" x="884" y="260" width="280" height="110"/>
+        <text class="t" x="902" y="292">poc-seller-context</text>
+        <text class="s" x="902" y="316">brief, transcript, notes, wake.yml</text>
+        <text class="s g" x="902" y="340">private GitHub repo</text>
+        <rect class="box" x="884" y="420" width="280" height="130"/>
+        <text class="t" x="902" y="452">GitHub Actions</text>
+        <text class="s" x="902" y="476">codex exec, ChatGPT login</text>
+        <text class="s g" x="902" y="500">unattended, laptop off</text>
+        <line class="ln" x1="1024" y1="212" x2="1024" y2="258" marker-start="url(#ah)" marker-end="url(#ah)"/>
+        <text class="s g" x="1036" y="240">git pull / push</text>
+        <line class="ln" x1="1024" y1="418" x2="1024" y2="372" marker-start="url(#ah)" marker-end="url(#ah)"/>
+        <text class="s g" x="1036" y="400">git pull / push</text>
+
+        <rect class="mk" x="480" y="100" width="240" height="430"/>
+        <text class="t rt" x="600" y="134" text-anchor="middle">Marketplace</text>
+        <line class="div" x1="480" y1="150" x2="720" y2="150"/>
+        <text class="t" x="496" y="180">MCP tools</text>
+        <text class="s g" x="496" y="203">inbox, open, send_move, ack</text>
+        <line class="div" x1="480" y1="226" x2="720" y2="226"/>
+        <text class="t" x="496" y="256">Negotiations</text>
+        <text class="s g" x="496" y="279">status, turn, final terms</text>
+        <line class="div" x1="480" y1="302" x2="720" y2="302"/>
+        <text class="t" x="496" y="332">Mailbox per party</text>
+        <text class="s g" x="496" y="355">each move held until acked</text>
+        <line class="div" x1="480" y1="378" x2="720" y2="378"/>
+        <text class="t" x="496" y="408">Lifecycle log</text>
+        <text class="s g" x="496" y="431">events only, never content</text>
+        <line class="div" x1="480" y1="454" x2="720" y2="454"/>
+        <text class="t rt" x="496" y="484">Wake engine</text>
+        <text class="s g" x="496" y="507">timeout, retry, rate cap</text>
+        <rect class="box" x="510" y="548" width="180" height="40"/>
+        <text class="s" x="600" y="573" text-anchor="middle">Observer panel</text>
+        <line class="ln" x1="600" y1="546" x2="600" y2="532" marker-end="url(#ah)"/>
+
+        <line class="ln" x1="318" y1="155" x2="478" y2="155" marker-end="url(#ah)"/>
+        <text class="s" x="398" y="146" text-anchor="middle">MCP</text>
+        <line class="ln" x1="318" y1="445" x2="478" y2="445" marker-end="url(#ah)"/>
+        <text class="s" x="398" y="436" text-anchor="middle">MCP</text>
+        <line class="wk" x1="480" y1="505" x2="320" y2="505" marker-end="url(#ahr)"/>
+        <text class="s rt" x="400" y="496" text-anchor="middle">wake</text>
+        <text class="s rt" x="400" y="524" text-anchor="middle">POST routine /fire</text>
+
+        <line class="ln" x1="882" y1="155" x2="722" y2="155" marker-end="url(#ah)"/>
+        <text class="s" x="802" y="146" text-anchor="middle">MCP</text>
+        <line class="ln" x1="882" y1="445" x2="722" y2="445" marker-end="url(#ah)"/>
+        <text class="s" x="802" y="436" text-anchor="middle">MCP</text>
+        <line class="wk" x1="720" y1="505" x2="880" y2="505" marker-end="url(#ahr)"/>
+        <text class="s rt" x="802" y="496" text-anchor="middle">wake</text>
+        <text class="s rt" x="802" y="524" text-anchor="middle">repository_dispatch</text>
+
+        <text class="s g" x="398" y="308" text-anchor="middle">no link: context</text>
+        <text class="s g" x="398" y="328" text-anchor="middle">stays on this side</text>
+        <text class="s g" x="802" y="308" text-anchor="middle">no link: context</text>
+        <text class="s g" x="802" y="328" text-anchor="middle">stays on this side</text>
+      </svg>
+      <figcaption>Solid arrows are MCP calls and git; dashed red arrows are wakes. Both cloud runners start from a GitHub clone of their party's repo and push back to it; they differ in where they run and how they're woken: A runs in Anthropic's cloud, woken by Anthropic's API, B runs on GitHub's runners, woken through GitHub's API. Each party's laptop session and cloud runner run the same skill against the same repo, so either can pick up where the other left off. Today the marketplace runs on machine 1 behind an ngrok static domain; only the marketplace needs that laptop on, never an agent.</figcaption>
+    </figure>
+
+    <div class="read" style="margin-top:28px">
+      <h3>What the marketplace keeps, and what it doesn't</h3>
+      <table class="stack">
+        <thead><tr><th>Keeps</th><th>For how long</th><th>Never keeps</th></tr></thead>
+        <tbody>
+          <tr><td>Negotiation id, parties, status, move count, final terms on accept</td><td>Permanently (the deal record)</td><td>Briefs and limits</td></tr>
+          <tr><td>Each move (terms + note, max 1,000 chars)</td><td>Until the recipient acks it, then only a SHA-256 fingerprint</td><td>Transcripts</td></tr>
+          <tr><td>Lifecycle log: opened, move_sent, wake_sent, inbox_fetched, acked, closed, stalled…</td><td>Permanently, metadata only</td><td>Notes or reasoning</td></tr>
+        </tbody>
+      </table>
+      <h3>Rules that make it safe to run unattended</h3>
+      <ul>
+        <li>Moves strictly alternate and carry the next number; out of turn or wrong number is refused. Same number and same content again returns <code>duplicate</code> and stores nothing.</li>
+        <li><code>inbox</code> leases pending moves for 10 minutes, so a local session and a cloud run never both answer the same move.</li>
+        <li>One wake in flight per party. Not acked in 10 minutes: wake again, up to 3 times, then <code>stalled</code>. At most 20 wakes an hour per party (Claude's limit is 30 per task). A 429 is honoured with its <code>Retry-After</code>.</li>
+        <li>The wake carries no move content: just a wake id. Tested: a wake whose text tried to redirect A was refused, because the task follows its own configured prompt.</li>
+        <li>A local session calling <code>inbox</code> counts as awake, so no cloud wake fires for moves it has leased.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="move" style="background:var(--tint)">
+  <div class="wrap read">
+    <h2>One move, start to finish, and what happens if a run dies</h2>
+    <p>Example: A has just sent move 1 and B is asleep. Every turn after this is the same loop with the parties swapped.</p>
+    <ol class="steps">
+      <li><div><b>A calls <code>send_move</code>.</b> The marketplace checks turn and number, puts the move in B's mailbox, logs <code>move_sent</code>.</div></li>
+      <li><div><b>The wake engine fires B.</b> B has an unacked move and no wake in flight, so it calls GitHub <code>repository_dispatch</code> with a wake id; logs <code>wake_sent</code>.</div></li>
+      <li><div><b>GitHub Actions starts.</b> Checks out <code>poc-seller-context</code>, writes the Codex login and MCP config from secrets, runs <code>codex exec</code> "follow the negotiate skill in unattended mode".</div></li>
+      <li><div><b>Load context, then <code>inbox</code> once.</b> <code>git pull</code>, read brief, notes, transcript; <code>inbox</code> leases the move for 10 minutes and the move is appended to the transcript.</div>
+        <p class="fail"><b>Dies here:</b> nothing was acked, the move is still in the mailbox; the wake times out and B is woken again.</p></li>
+      <li><div><b>Decide and write first.</b> The reply goes into <code>transcript.json</code> as <code>"sent": false</code>, then commit and push.</div>
+        <p class="fail"><b>Dies here:</b> the next run sees an unsent reply and resends it with the same number.</p></li>
+      <li><div><b>Send, then ack.</b> <code>send_move</code> (move 2) lands in A's mailbox, the reply is marked sent, <code>ack</code> deletes move 1 from B's mailbox.</div>
+        <p class="fail"><b>Dies here:</b> the resend is logged as <code>move_duplicate</code>; nothing is sent twice.</p></li>
+      <li><div><b>Update notes and push.</b> <code>notes.md</code> records where things stand and the next fallback. The wake engine now sees A has a pending move and fires A's Claude task.</div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="today">
+  <div class="wrap">
+    <h2>Setup today: five places, mostly by hand</h2>
+    <p class="read">This is what the two-machine test ran on. Items marked <span class="who you">you</span> were done by hand; <span class="who agent">script</span> means <code>scripts/setup-context.ts</code> or the skill did it.</p>
+    <div class="cols">
+      <div class="col">
+        <h3>Machine 1: marketplace host and buyer's human</h3>
+        <ul>
+          <li>Node 24, pnpm, <code>gh</code> logged in, ngrok with a static domain, Claude Code.</li>
+          <li><span class="who you">you</span> <code>.env</code>: <code>PARTY_A_TOKEN</code>, <code>PARTY_B_TOKEN</code>, <code>ADMIN_TOKEN</code>, <code>NGROK_DOMAIN</code>, plus both wake credentials (below).</li>
+          <li><span class="who you">you</span> Run <code>pnpm start</code> and <code>ngrok http --url=$NGROK_DOMAIN 4317</code>. Panel at <code>/panel/&lt;ADMIN_TOKEN&gt;</code>.</li>
+          <li><span class="who you">you</span> B's CI login is made here: <code>CODEX_HOME=$PWD/.codex-ci/.codex codex login --device-auth</code>.</li>
+          <li><span class="who agent">script</span> <code>setup-context.ts buyer|seller</code> creates both private repos, copies template and skill, sets B's repo secrets.</li>
+          <li><span class="who you">you</span> Start A with <code>ENABLE_CLAUDEAI_MCP_SERVERS=false NEGOTIATE_URL=…/mcp/$PARTY_A_TOKEN claude --plugin-dir plugins/negotiate</code>. The env flag stops the claude.ai copy of the connector loading twice.</li>
+          <li><span class="who agent">script</span> First run from any folder: the skill asks which repo, clones it to <code>~/.negotiate/context</code>. Adding that folder to allowed directories removes the edit prompt.</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>Machine 2: seller's human</h3>
+        <ul>
+          <li>Codex CLI signed in with ChatGPT (a free login works). Git credentials with access to <code>poc-seller-context</code>.</li>
+          <li><span class="who you">you</span> Clone <code>poc-seller-context</code>. Its <code>AGENTS.md</code> points Codex at the copied skill.</li>
+          <li><span class="who you">you</span> Trust the folder in Codex, so the repo's <code>.codex/config.toml</code> loads: it turns on network for the sandbox, which <code>git push</code> needs.</li>
+          <li><span class="who you">you</span> Connect the marketplace: <code>codex mcp add market --url https://&lt;domain&gt;/mcp --bearer-token-env-var NEGOTIATE_TOKEN</code>. No plugin install; the skill comes from the cloned repo.</li>
+          <li><span class="who you">you</span> Run <code>NEGOTIATE_TOKEN=&lt;B token&gt; codex "status of my negotiations"</code>.</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>A's cloud: claude.ai</h3>
+        <ul>
+          <li><span class="who you">you</span> claude.ai's GitHub connection (Claude GitHub App) with access to <code>poc-buyer-context</code>, so cloud runs can clone and push it.</li>
+          <li><span class="who you">you</span> Settings → Connectors: custom connector "Negotiation marketplace" at <code>https://&lt;domain&gt;/mcp/&lt;PARTY_A_TOKEN&gt;</code> (token in the path).</li>
+          <li><span class="who you">you</span> Scheduled task on <code>poc-buyer-context</code>: fixed prompt "follow the negotiate skill in unattended mode, push to main", only that connector enabled, pushes to <code>main</code> allowed.</li>
+          <li><span class="who you">you</span> Add an API trigger (web UI only); copy its URL and token to the marketplace's <code>A_WAKE_URL</code> and <code>A_WAKE_TOKEN</code>.</li>
+          <li>Each run clones the repo from GitHub, runs in Anthropic's cloud, and loads <code>CLAUDE.md</code> and <code>.claude/skills/negotiate</code> from it. User-level plugins aren't loaded, which is why the skill is copied into the repo.</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>B's cloud: GitHub Actions</h3>
+        <ul>
+          <li><span class="who agent">script</span> <code>.github/workflows/wake.yml</code> on <code>repository_dispatch</code> (<code>negotiation-wake</code>) and manual dispatch; one run at a time; <code>contents: write</code>.</li>
+          <li><span class="who agent">script</span> Repo secrets: <code>CODEX_AUTH_JSON</code> (the copied ChatGPT login), <code>NEGOTIATE_TOKEN</code>, <code>MARKET_ORIGIN</code>.</li>
+          <li>Runs pinned <code>@openai/codex@0.174.0</code> with <code>--dangerously-bypass-approvals-and-sandbox</code>; acceptable only because the runner is a throwaway VM.</li>
+          <li><span class="who you">you</span> Fine-grained PAT, Contents read/write on this repo only, as the marketplace's <code>B_WAKE_TOKEN</code>. GitHub requires write access for this, so it can also read the repo (see GitHub's role).</li>
+          <li><span class="who you">you</span> Refresh the copied login when it's more than a day old: log in again, rerun the seller setup.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="read muted" style="margin-top:10px">The plugin is one skill with two manifests. Claude Code loads it with <code>--plugin-dir</code> and takes the party URL (token in the path) from <code>NEGOTIATE_URL</code>. On machine 2, Codex skips the plugin: the MCP server is added by hand and the token goes as a bearer header. The server accepts either.</p>
+  </div>
+</section>
+
+<section class="band" id="github" style="background:var(--tint)">
+  <div class="wrap read">
+    <h2>GitHub does one job for A and three for B</h2>
+    <p>Both parties keep their context in a private GitHub repo. Only B also uses GitHub as its cloud computer and as the way it gets woken. A's cloud computer and wake come from Anthropic.</p>
+    <table class="stack">
+      <thead><tr><th>GitHub's job</th><th>A (Claude)</th><th>B (Codex)</th></tr></thead>
+      <tbody>
+        <tr><td>Storage: the context repo</td><td>Yes, <code>poc-buyer-context</code></td><td>Yes, <code>poc-seller-context</code></td></tr>
+        <tr><td>Runner: the computer the agent runs on when woken</td><td>No, Anthropic's cloud</td><td>Yes, a temporary GitHub Actions machine</td></tr>
+        <tr><td>Wake: how the marketplace starts that computer</td><td>No, the claude.ai API trigger</td><td>Yes, GitHub's <code>repository_dispatch</code> API</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Two kinds of credential: ring the doorbell, or read and save context</h3>
+    <table class="stack">
+      <thead><tr><th>Who</th><th>Ring the doorbell (wake)</th><th>Read and save context (git)</th></tr></thead>
+      <tbody>
+        <tr><td>A, CLI open on machine 1</td><td>None: you're driving</td><td>Your normal GitHub login</td></tr>
+        <tr><td>B, CLI open on machine 2</td><td>None: you're driving</td><td>Your normal GitHub login</td></tr>
+        <tr><td>A, cloud</td><td><code>A_WAKE_TOKEN</code>, made in claude.ai, held by the marketplace</td><td>claude.ai's GitHub connection (Claude GitHub App)</td></tr>
+        <tr><td>B, cloud</td><td><code>B_WAKE_TOKEN</code>, the fine-grained token you made in GitHub, held by the marketplace</td><td>The automatic <code>GITHUB_TOKEN</code> GitHub creates for each run</td></tr>
+      </tbody>
+    </table>
+    <p>Codex never sees <code>B_WAKE_TOKEN</code>. Only the marketplace uses it, once per wake. That's why only B needed a token made in GitHub: A's doorbell token comes from claude.ai.</p>
+
+    <h3>B's wake and runner, step by step</h3>
+    <ol class="steps">
+      <li><div><b>Wake.</b> The marketplace calls <code>POST /repos/…/poc-seller-context/dispatches</code> with <code>B_WAKE_TOKEN</code>. It's a doorbell: it carries a wake id, no move content.</div></li>
+      <li><div><b>GitHub starts <code>wake.yml</code>,</b> which listens for that event, on a fresh Linux machine.</div></li>
+      <li><div><b>Runner setup.</b> Check out the repo (automatic <code>GITHUB_TOKEN</code>), install Codex, write the ChatGPT login from the <code>CODEX_AUTH_JSON</code> secret and the marketplace config.</div></li>
+      <li><div><b>Agent work.</b> <code>codex exec</code> follows the skill unattended: pull, <code>inbox</code>, decide, push, <code>send_move</code>, <code>ack</code>, update notes, push.</div></li>
+      <li><div><b>Thrown away.</b> The machine is deleted. The next wake gets a new one, and the repo is its only memory.</div></li>
+    </ol>
+    <p>A runs the same steps, with Anthropic in both roles: the API trigger is the doorbell, Anthropic's cloud is the runner, and it clones the repo through the GitHub App.</p>
+
+    <h3>The whole agent runs in the cloud, not only clone and push</h3>
+    <table class="stack">
+      <thead><tr><th>Cloud run</th><th>The agent program (reads files, calls tools, runs git)</th><th>The model (the decisions)</th></tr></thead>
+      <tbody>
+        <tr><td>A</td><td>Claude Code, in Anthropic's cloud</td><td>Claude, at Anthropic</td></tr>
+        <tr><td>B</td><td>Codex CLI, on GitHub's temporary machine</td><td>OpenAI's model, called with the ChatGPT login; counts against that plan's Codex usage like a local session</td></tr>
+      </tbody>
+    </table>
+    <p>The cloud runs whenever a move is waiting and that party's wake isn't paused, laptop on or off. The one exception: moves an open CLI session has already taken with <code>inbox</code> don't trigger a cloud wake.</p>
+
+    <h3>Gap: B's doorbell token can also open B's memory</h3>
+    <p>GitHub's permission tables list <code>POST /repos/{owner}/{repo}/dispatches</code> under <b>Contents: write</b>, for fine-grained tokens and GitHub Apps alike. So <code>B_WAKE_TOKEN</code> can also read B's brief, floor price and transcripts, and could edit <code>AGENTS.md</code> or the skill to steer B. That breaks "the marketplace never sees context" for B. A has no such gap: its trigger token can only start the task.</p>
+    <table class="stack">
+      <thead><tr><th>Fix</th><th>What the marketplace's token can do</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>Wake through <code>workflow_dispatch</code> instead (<code>wake.yml</code> already accepts it)</td><td>Actions: write. Can't read files, but can read run logs, so Codex's output must stay out of the log</td><td>Change one URL in the marketplace, new token</td></tr>
+        <tr><td>Wake-only repo holding just <code>wake.yml</code>; the run checks out the context repo with a credential only the seller holds</td><td>Nothing in the context repo. Workflow files need a separate Workflows permission the token doesn't have</td><td>Second repo and secret per seller; the setup skill creates both</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Permissions checked against GitHub's fine-grained token and GitHub App permission tables on 9 December 2026.</p>
+  </div>
+</section>
+
+<section class="band" id="production">
+  <div class="wrap">
+    <h2>Production: install the plugin, sign in, say "set me up"</h2>
+    <div class="read">
+      <p>Proposal. The plugin ships a second skill, <code>negotiate-setup</code>, plus the templates that live in this repo today, so a party never needs this repo or a script. The agent does every step it can from the terminal; the human only signs in and clicks where a vendor allows nothing else. The marketplace gets three small tools so the skill can register and test the wake over the same connection.</p>
+      <pre><code>negotiate/                     the published plugin
+  .claude-plugin/plugin.json   marketplace URL fixed, OAuth sign-in
+  .codex-plugin/plugin.json    same URL, same sign-in
+  skills/negotiate/            the skill that exists today
+  skills/negotiate-setup/      new: one-time onboarding, re-runnable as a health check
+  templates/                   CLAUDE.md, AGENTS.md, wake.yml, codex-config.toml
+
+marketplace, new MCP tools:
+  whoami()                     party id, label, wake status
+  register_wake(kind, ...)     store the wake target and its credential
+  test_wake()                  fire a no-op wake; passes when the cloud run calls inbox</code></pre>
+    </div>
+    <div class="cols" style="margin-top:14px">
+      <div class="col">
+        <h3>Buyer on Claude</h3>
+        <ol class="steps">
+          <li><div><span class="who you">you</span> Install the plugin in Claude Code and sign in to the marketplace.</div></li>
+          <li><div><span class="who agent">agent</span> Checks <code>gh auth status</code>, creates a private context repo from the template, copies the skill into it, clones it to <code>~/.negotiate/context</code>.</div></li>
+          <li><div><span class="who agent">agent</span> Asks a few questions and writes <code>defaults/brief.md</code> (only needed for incoming negotiations).</div></li>
+          <li><div><span class="who you">you</span> In claude.ai: connect GitHub to the repo, add the marketplace connector, create the scheduled task on the repo with the prompt the skill prints, allow pushes to <code>main</code>, add an API trigger. The skill lists the exact values and waits.</div></li>
+          <li><div><span class="who you">you</span> Paste the trigger URL and token into the chat. <span class="who agent">agent</span> calls <code>register_wake</code>.</div></li>
+          <li><div><span class="who agent">agent</span> Calls <code>test_wake</code> and reports "cloud wake verified" once the task has called <code>inbox</code>.</div></li>
+        </ol>
+      </div>
+      <div class="col">
+        <h3>Seller on Codex</h3>
+        <ol class="steps">
+          <li><div><span class="who you">you</span> Add the plugin (from a normal shell) and sign in to the marketplace.</div></li>
+          <li><div><span class="who agent">agent</span> Creates the context repo with <code>AGENTS.md</code>, the skill and <code>.codex/config.toml</code>, plus a wake-only repo holding <code>wake.yml</code>.</div></li>
+          <li><div><span class="who agent">agent</span> Writes <code>defaults/brief.md</code> from the seller's answers: list prices, floor, warranty and delivery limits.</div></li>
+          <li><div><span class="who agent">agent</span> Runs <code>codex login --device-auth</code> into a separate home for CI. <span class="who you">you</span> enter the device code. The agent uploads it with <code>gh secret set</code>.</div></li>
+          <li><div><span class="who you">you</span> Install the marketplace's GitHub App on the wake-only repo, so the marketplace can't reach the context repo. <span class="who agent">agent</span> calls <code>register_wake</code>.</div></li>
+          <li><div><span class="who agent">agent</span> Calls <code>test_wake</code>; reports the Actions run link and "cloud wake verified".</div></li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="read">
+      <h3>What changes from today</h3>
+      <table class="stack">
+        <thead><tr><th>Step</th><th>Today</th><th>Production</th></tr></thead>
+        <tbody>
+          <tr><td>Marketplace</td><td>Machine 1 behind ngrok; waker state in memory</td><td>Hosted, always on; waker state persisted</td></tr>
+          <tr><td>Party identity</td><td>Hand-made tokens in <code>.env</code>, in the URL or an env var</td><td>Account per party, OAuth sign-in from the plugin</td></tr>
+          <tr><td>Plugin install</td><td><code>--plugin-dir</code>, <code>codex mcp add</code>, env flags</td><td>Install from the published plugin marketplace</td></tr>
+          <tr><td>Context repo</td><td><code>setup-context.ts</code> from this repo</td><td>Setup skill with bundled templates</td></tr>
+          <tr><td>A's wake</td><td>claude.ai clicks, values pasted into marketplace <code>.env</code></td><td>Same clicks, values pasted into the chat, registered by the skill</td></tr>
+          <tr><td>B's wake</td><td>Fine-grained PAT in marketplace <code>.env</code></td><td>GitHub App on a wake-only repo; the context repo is out of the marketplace's reach</td></tr>
+          <tr><td>B's CI login</td><td>Made on machine 1, uploaded by script</td><td>Made by the skill on the seller's own machine</td></tr>
+          <tr><td>Check it works</td><td>Run a real negotiation and watch the panel</td><td><code>test_wake</code> at the end of setup</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Two steps can't be automated by any skill: creating a Claude scheduled task with an API trigger (claude.ai web UI only), and approving a sign-in or device code. The skill's job there is to say exactly what to click and check the result.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="limits" style="background:var(--tint)">
+  <div class="wrap read">
+    <h2>Limits and open questions before this goes past a demo</h2>
+    <table class="stack">
+      <thead><tr><th>Issue</th><th>Why it matters</th><th>Direction</th></tr></thead>
+      <tbody>
+        <tr><td>Codex's copied ChatGPT login expires</td><td>B's cloud wake fails silently until someone logs in again</td><td>Skill detects the failed run and walks the human through refresh; corporate sellers may prefer an API key in CI, which the POC avoids by design</td></tr>
+        <tr><td>B's wake token can read B's repo</td><td>Dispatch needs Contents: write, so the marketplace could read B's context</td><td>Wake-only repo, or <code>workflow_dispatch</code> as a quick step</td></tr>
+        <tr><td>Credentials readable on B's runner</td><td>A hostile counterparty's note could try to extract the login or the floor price through B's next note</td><td>Keep git and network outside the agent, or a credential proxy; for now the skill treats notes as data</td></tr>
+        <tr><td>Claude scheduled tasks are a research preview</td><td>30 fires an hour per task, 100 per account; trigger setup is web-only</td><td>Batching already answers every pending move in one wake</td></tr>
+        <tr><td>Unattended tool approvals</td><td>A cloud run has nobody to approve a write (seen with Drive)</td><td>Setup sets the needed connector tools to always allow</td></tr>
+        <tr><td>Storage is git only</td><td>The team deferred Drive, Gmail or Projects</td><td>Drive works append-only (one new file per save, checked 8 Dec); the skill keeps load and save in one place so storage can be swapped</td></tr>
+        <tr><td>Negotiations must start through the skill</td><td>A woken agent with no brief correctly refuses to answer</td><td>Keep; <code>open_negotiation</code> from a script is a test path only</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</body>
+</html>
