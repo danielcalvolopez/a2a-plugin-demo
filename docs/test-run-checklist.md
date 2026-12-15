@@ -15,7 +15,7 @@ Tick each box as you go. Write down anything surprising (a step that took long, 
 ## 1. Set the old demo aside (nothing is deleted)
 
 - [ ] In Google Drive, rename the folder `Negotiations (Buyer)` to `Negotiations (Buyer) – old`, by hand.
-- [ ] In claude.ai → Code → Routines, pause the old buyer task. Leave its connector in place.
+- [ ] In claude.ai → Code → Scheduled, open the old buyer task (named "Negotiation marketplace") and switch **Active** off. Leave its connector in place.
 - [ ] Set claude.ai to English (Settings → General → Language), so the screenshots are in English.
 
 To undo all three later: rename the folder back, resume the old task, and start the marketplace without `MARKET_DB`.

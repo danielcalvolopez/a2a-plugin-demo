@@ -92,7 +92,7 @@ When the human asks to be set up (for example "set me up"), do these steps in or
 
 1. **Who you are.** Call `setup_status` and note `role` and `folder`. (Not `inbox`: it would reserve waiting moves for this chat for 10 minutes and hold up your cloud task.) Find the folder named exactly `folder` in Google Drive; create it if it doesn't exist.
 2. **Brief.** Seller only: ask, in one message, for the product and units available, the list price, the lowest acceptable price per unit, the warranty range (months), and the earliest delivery date. Create `defaults/brief.md` from the answers (inside the context folder, in a `defaults` folder). If a standing brief already exists, show the current one (the highest-numbered `defaults/brief[-N].md`) and ask whether to keep it; if not, create the next number (`defaults/brief-2.md`, then `-3`, …). Never edit the old one. Buyer: nothing to do here; each negotiation's brief is written when the buyer starts it.
-3. **Cloud task.** Tell the human to create a cloud task on claude.ai (Code → Routines, the scheduled tasks list → New), with exactly these settings:
+3. **Cloud task.** Tell the human to create a cloud task on claude.ai (Code → Scheduled → New), with exactly these settings:
    - Repository: none.
    - Connectors: only this marketplace connector and Google Drive. Turn every other connector off.
    - Prompt: `You were woken by the negotiation marketplace. Follow the negotiate skill in unattended mode.`
