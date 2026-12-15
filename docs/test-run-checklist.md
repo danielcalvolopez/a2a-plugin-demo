@@ -9,7 +9,7 @@ Tick each box as you go. Write down anything surprising (a step that took long, 
 - [ ] Slack app created from `docs/slack-app-manifest.json` (with `<NGROK_DOMAIN>` replaced), public distribution activated, and its Client ID, Client Secret and Signing Secret in `.env`.
 - [ ] `.env` has `PUBLIC_URL=https://<NGROK_DOMAIN>`.
 - [ ] Marketplace restarted on a fresh database: `MARKET_DB=marketplace-v2.db pnpm start`. `pnpm tunnel` is running. Do not run `pnpm seller`: the seller is a real Claude agent this time.
-- [ ] The plugin (`negotiate` 1.1.2) is pushed to `main` of `danielcalvolopez/a2a-plugin-demo`.
+- [ ] The plugin (`negotiate` 1.1.3) is pushed to `main` of `danielcalvolopez/a2a-plugin-demo`.
 - [ ] Panel open: both parties show `wake: none`, `Slack: not connected`, no negotiations.
 
 ## 1. Set the old demo aside (nothing is deleted)
@@ -24,7 +24,7 @@ To undo all three later: rename the folder back, resume the old task, and start 
 
 Do the buyer completely before you add the seller's connector, so no screenshot shows both connectors.
 
-- [ ] **Install the plugin.** Customize → Plugins → **Add ▾ → Add marketplace → Add from a repository**, select the repo `danielcalvolopez/a2a-plugin-demo`, tick **Sync automatically**, click **Sync**, then install **Negotiate**. Check that its page shows **v1.1.2**. → **01**, **02**
+- [ ] **Install the plugin.** Customize → Plugins → **Add ▾ → Add marketplace → Add from a repository**, select the repo `danielcalvolopez/a2a-plugin-demo`, tick **Sync automatically**, click **Sync**, then install **Negotiate**. Check that its page shows **v1.1.3**. → **01**, **02**
   - Already added? "This marketplace is already added" means the dialog won't sync it. Go to **Manage marketplaces** and sync it there. If the plugin still shows the old version, remove the marketplace there and add it again. Removing only the plugin doesn't refresh claude.ai's copy of the repo. (Found in the 2026-12-15 run.)
 - [ ] **Add the marketplace connector.** Customize → Connectors → Add custom connector. Name: `Marketplace (Buyer)`. URL: `https://<NGROK_DOMAIN>/mcp/<PARTY_A_TOKEN>`. Take the screenshot with the URL field empty, or crop the URL out. → **03**
 - [ ] **Connect Google Drive.** If it isn't connected yet, connect it. → **04**
@@ -69,7 +69,7 @@ PNG, English UI, full window or the relevant panel. Save them with these names a
 | File | Shows |
 |---|---|
 | `01-plugins-add-marketplace.png` | Customize → Plugins, adding the marketplace `danielcalvolopez/a2a-plugin-demo` |
-| `02-plugins-install-negotiate.png` | The `negotiate` plugin installed, version 1.1.2 |
+| `02-plugins-install-negotiate.png` | The `negotiate` plugin installed, version 1.1.3 |
 | `03-connectors-add-custom.png` | The Add custom connector dialog, named `Marketplace (Buyer)`, URL empty or cropped |
 | `04-connectors-drive.png` | Google Drive connected |
 | `05-task-new.png` | The new cloud task: repository none, the prompt |
