@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
+import { folderFor } from './parties.ts'
 import type { MoveRow, Store } from './store.ts'
-import type { Config, MoveType, Negotiation, NegotiationStatus, Notice, PartyId, PendingMove, Terms } from './types.ts'
+import type { Config, MoveType, Negotiation, NegotiationStatus, Notice, PartyId, PendingMove, Role, Terms } from './types.ts'
 
 export class MarketError extends Error {}
 
@@ -39,6 +40,7 @@ export class Market {
   private config: Config
   private store: Store
   private now: () => number
+  private inboxAt: Partial<Record<PartyId, number>> = {}
 
   constructor(config: Config, store: Store, now: () => number = Date.now) {
     this.config = config
@@ -119,8 +121,15 @@ export class Market {
     return result
   }
 
-  inbox(party: PartyId): { you: PartyId; moves: PendingMove[]; negotiations: Array<Negotiation & { your_turn: boolean }> } {
+  inbox(party: PartyId): {
+    you: PartyId
+    role: Role
+    folder: string
+    moves: PendingMove[]
+    negotiations: Array<Negotiation & { your_turn: boolean }>
+  } {
     const now = this.now()
+    this.inboxAt[party] = now
     const until = now + this.config.limits.leaseSeconds * 1000
     const moves = this.store.unacked(party, now)
     for (const m of moves) this.store.lease(m.negotiation, m.move, until)
@@ -136,7 +145,13 @@ export class Market {
     const negotiations = this.store
       .negotiations(party)
       .map((n) => ({ ...n, your_turn: n.status === `awaiting_${party}` && !heldElsewhere.has(n.id) }))
-    return { you: party, moves: moves.map(toPending), negotiations }
+    const role = this.config.parties[party].role
+    return { you: party, role, folder: folderFor(role), moves: moves.map(toPending), negotiations }
+  }
+
+  // When the party last called inbox (in memory: a restart forgets it).
+  lastInboxAt(party: PartyId): number | null {
+    return this.inboxAt[party] ?? null
   }
 
   ack(party: PartyId, negotiation: string, move: number): { ok: true } {

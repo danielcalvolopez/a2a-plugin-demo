@@ -1,6 +1,8 @@
 import type { Store } from './store.ts'
 import type { Config, PartyId, Role, SlackSettings, WakeConfig } from './types.ts'
 
+export const folderFor = (role: Role): string => (role === 'buyer' ? 'Negotiations (Buyer)' : 'Negotiations (Seller)')
+
 // A party's wake and Slack settings: registered through the marketplace tools first, the config file as fallback.
 export class Parties {
   private config: Config
@@ -37,6 +39,6 @@ export class Parties {
   }
 
   folder(p: PartyId): string {
-    return this.role(p) === 'buyer' ? 'Negotiations (Buyer)' : 'Negotiations (Seller)'
+    return folderFor(this.role(p))
   }
 }

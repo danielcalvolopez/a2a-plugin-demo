@@ -3,8 +3,14 @@ import type { Parties } from './parties.ts'
 
 const TIMEOUT_MS = 15_000
 
-const claudeText = (wakeId: string) =>
-  `Wake ${wakeId}. Pending negotiation moves are waiting at the marketplace. Follow the negotiate skill in unattended mode.`
+const claudeText = (wakeId: string) => {
+  const why = wakeId.startsWith('wk_test_')
+    ? 'This is a setup test from the negotiation marketplace.'
+    : wakeId.startsWith('wk_out_')
+      ? 'A deal you were negotiating was decided.'
+      : 'Pending negotiation moves are waiting at the marketplace.'
+  return `Wake ${wakeId}. ${why} Follow the negotiate skill in unattended mode.`
+}
 
 async function failure(res: Response): Promise<FireResult> {
   const retryAfterSeconds = Number(res.headers.get('retry-after')) || undefined

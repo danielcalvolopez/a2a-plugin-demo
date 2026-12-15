@@ -71,3 +71,13 @@ test('none makes no call', async () => {
   assert.deepEqual(r, { ok: true })
   assert.equal(calls.length, 0)
 })
+
+test('test and outcome wakes say why they woke the task', async () => {
+  const { calls, fetchFn } = capture(() => Response.json({}))
+  const fire = makeFire(config(), fetchFn)
+  await fire('a', 'wk_test_abc123')
+  await fire('a', 'wk_out_abc123')
+  const [test, outcome] = calls.map((c) => JSON.parse(String(c.init.body)).text)
+  assert.equal(test, 'Wake wk_test_abc123. This is a setup test from the negotiation marketplace. Follow the negotiate skill in unattended mode.')
+  assert.equal(outcome, 'Wake wk_out_abc123. A deal you were negotiating was decided. Follow the negotiate skill in unattended mode.')
+})

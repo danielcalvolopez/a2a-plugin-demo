@@ -106,7 +106,7 @@ export async function startServer(config: Config, fire?: Fire, notify?: (n: Noti
       } catch {
         return send(res, 400, 'Invalid JSON')
       }
-      await handleMcp(req, res, body, market, party)
+      await handleMcp(req, res, body, { config, market, waker, parties, store }, party)
     } catch (err) {
       console.error('Request failed:', err)
       if (!res.headersSent) send(res, 500, 'Internal server error')

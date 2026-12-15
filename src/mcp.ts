@@ -4,7 +4,20 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import * as z from 'zod/v4'
 import { MarketError } from './market.ts'
 import type { Market } from './market.ts'
-import type { PartyId } from './types.ts'
+import type { Parties } from './parties.ts'
+import type { Store } from './store.ts'
+import type { Config, PartyId } from './types.ts'
+import type { Waker } from './waker.ts'
+
+export interface McpContext {
+  config: Config
+  market: Market
+  waker: Waker
+  parties: Parties
+  store: Store
+}
+
+export const WAKE_URL_PATTERN = /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/[A-Za-z0-9_]+\/fire$/
 
 export const GUIDANCE = [
   'Call inbox once at the start. Your own saved transcript, brief and notes are your memory; the marketplace keeps nothing after you ack.',
@@ -28,16 +41,54 @@ const TermsSchema = z
 
 const ok = (result: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(result) }] })
 
-const guarded = (fn: () => unknown) => {
+const guarded = async (fn: () => unknown) => {
   try {
-    return ok(fn())
+    return ok(await fn())
   } catch (err) {
     if (!(err instanceof MarketError)) throw err
     return { isError: true, content: [{ type: 'text' as const, text: err.message }] }
   }
 }
 
-function buildServer(market: Market, party: PartyId): McpServer {
+function registerWake(ctx: McpContext, party: PartyId, url: string, token: string): { ok: true } {
+  if (!WAKE_URL_PATTERN.test(url)) throw new MarketError('that is not a Claude cloud task trigger URL')
+  if (!token.trim()) throw new MarketError('the trigger token is empty')
+  ctx.store.saveWake(party, url, token.trim())
+  ctx.store.addEvent('wake_registered', party)
+  return { ok: true }
+}
+
+async function testWake(ctx: McpContext, party: PartyId) {
+  if (ctx.parties.wakeSource(party) !== 'registered') throw new MarketError('register your cloud task first (register_wake)')
+  const result = await ctx.waker.nudge(party, 'test')
+  const wake_id = ctx.waker.lastTest(party)!.wakeId
+  ctx.store.addEvent('wake_test', party, null, `${wake_id} ${result.ok ? 'accepted' : 'failed'}`)
+  return result.ok
+    ? { ok: true, ...(result.link && { link: result.link }), wake_id }
+    : { ok: false, error: result.error, wake_id }
+}
+
+function setupStatus(ctx: McpContext, party: PartyId) {
+  const test = ctx.waker.lastTest(party)
+  const inboxAt = ctx.market.lastInboxAt(party)
+  const slack = ctx.parties.slackSettings(party)
+  return {
+    party,
+    role: ctx.parties.role(party),
+    label: ctx.config.parties[party].label,
+    folder: ctx.parties.folder(party),
+    wake: {
+      source: ctx.parties.wakeSource(party),
+      ...(test && {
+        last_test: { at: new Date(test.at).toISOString(), ok: test.ok, checked_in: inboxAt !== null && inboxAt >= test.at },
+      }),
+    },
+    slack: slack ? { connected: true, channel: slack.channel, team: slack.teamId, approver: slack.approver } : { connected: false },
+  }
+}
+
+function buildServer(ctx: McpContext, party: PartyId): McpServer {
+  const { market } = ctx
   const server = new McpServer({ name: 'market', version: '1.0.0' }, { instructions: GUIDANCE })
   server.registerTool(
     'inbox',
@@ -74,11 +125,29 @@ function buildServer(market: Market, party: PartyId): McpServer {
     },
     ({ negotiation, move }) => guarded(() => market.ack(party, negotiation, move)),
   )
+  server.registerTool(
+    'register_wake',
+    {
+      description: describe('Set up: save the trigger URL and token of your cloud task, so the marketplace can wake it when a move arrives.'),
+      inputSchema: { url: z.string().describe('The cloud task API trigger URL, ending in /fire'), token: z.string().describe('The trigger token') },
+    },
+    ({ url, token }) => guarded(() => registerWake(ctx, party, url, token)),
+  )
+  server.registerTool(
+    'test_wake',
+    { description: describe('Set up: wake your registered cloud task once with a test message. setup_status then shows whether the woken run checked in.') },
+    () => guarded(() => testWake(ctx, party)),
+  )
+  server.registerTool(
+    'setup_status',
+    { description: describe('Set up: show your role, your context folder name, whether your wake is registered and tested, and whether Slack is connected.') },
+    () => guarded(() => setupStatus(ctx, party)),
+  )
   return server
 }
 
-export async function handleMcp(req: IncomingMessage, res: ServerResponse, body: unknown, market: Market, party: PartyId): Promise<void> {
-  const server = buildServer(market, party)
+export async function handleMcp(req: IncomingMessage, res: ServerResponse, body: unknown, ctx: McpContext, party: PartyId): Promise<void> {
+  const server = buildServer(ctx, party)
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
   res.on('close', () => {
     void transport.close()

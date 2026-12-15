@@ -201,3 +201,29 @@ test('no retry while a timed-out run still holds the lease', async () => {
   await waker.tick()
   assert.equal(fires.length, 2)
 })
+
+test('nudge fires with nothing pending and does not set inFlight', async () => {
+  const r = await waker.nudge('a', 'test')
+  assert.deepEqual(r, { ok: true })
+  assert.equal(fires.length, 1)
+  assert.match(fires[0].wakeId, /^wk_test_[0-9a-f]{6}$/)
+  assert.equal(waker.state('a').inFlight, null)
+  assert.equal(waker.state('a').wakesLastHour, 1)
+  assert.match(store.events().at(-1)!.detail!, /^wk_test_[0-9a-f]{6} test$/)
+  await waker.nudge('b', 'outcome')
+  assert.match(fires[1].wakeId, /^wk_out_[0-9a-f]{6}$/)
+})
+
+test('nudge failure is logged and returned', async () => {
+  result = async () => ({ ok: false, status: 401, error: 'bad token' })
+  assert.deepEqual(await waker.nudge('a', 'test'), { ok: false, status: 401, error: 'bad token' })
+  assert.equal(store.events().at(-1)!.type, 'wake_failed')
+  assert.match(store.events().at(-1)!.detail!, /^wk_test_[0-9a-f]{6} test 401 bad token$/)
+})
+
+test('nudge respects the hourly cap', async () => {
+  make({ maxWakesPerHour: 1 })
+  assert.equal((await waker.nudge('a', 'test')).ok, true)
+  assert.deepEqual(await waker.nudge('a', 'test'), { ok: false, error: 'hourly cap' })
+  assert.equal(fires.length, 1)
+})

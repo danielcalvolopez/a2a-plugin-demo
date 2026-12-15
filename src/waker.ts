@@ -37,6 +37,7 @@ export class Waker {
   private now: () => number
   private parties: Record<PartyId, PartyState>
   private timer: NodeJS.Timeout | undefined
+  private tests: Partial<Record<PartyId, { at: number; ok: boolean; wakeId: string }>> = {}
 
   constructor(config: Config, store: Store, market: Market, fire: Fire, now: () => number = Date.now) {
     this.config = config
@@ -90,6 +91,29 @@ export class Waker {
     s.stalled = false
     s.inFlight = null
     await this.tickParty(p)
+  }
+
+  // One wake outside the pending-move cycle: a setup test, or telling the agent a deal was decided.
+  async nudge(p: PartyId, reason: 'test' | 'outcome'): Promise<FireResult> {
+    const s = this.parties[p]
+    const now = this.now()
+    const wakeId = `wk_${reason === 'test' ? 'test' : 'out'}_${randomBytes(3).toString('hex')}`
+    s.wakeTimes = s.wakeTimes.filter((w) => now - w < HOUR)
+    let result: FireResult
+    if (s.wakeTimes.length >= this.config.limits.maxWakesPerHour) {
+      result = { ok: false, error: 'hourly cap' }
+      this.store.addEvent('wake_deferred', p, null, `${wakeId} ${reason} hourly cap`)
+    } else {
+      s.wakeTimes.push(now)
+      result = await this.fireSafely(p, wakeId)
+      this.logFire(p, `${wakeId} ${reason}`, result)
+    }
+    if (reason === 'test') this.tests[p] = { at: now, ok: result.ok, wakeId }
+    return result
+  }
+
+  lastTest(p: PartyId): { at: number; ok: boolean; wakeId: string } | undefined {
+    return this.tests[p]
   }
 
   state(p: PartyId): WakeState {
@@ -160,17 +184,21 @@ export class Waker {
     const wakeId = `wk_${randomBytes(3).toString('hex')}`
     s.inFlight = { wakeId, sentAt: now, keys: [...keys] }
     s.wakeTimes.push(now)
-    let result: FireResult
+    const result = await this.fireSafely(p, wakeId)
+    this.logFire(p, wakeId, result)
+    if (!result.ok && result.retryAfterSeconds) s.retryAfterUntil = now + result.retryAfterSeconds * 1000
+  }
+
+  private async fireSafely(p: PartyId, wakeId: string): Promise<FireResult> {
     try {
-      result = await this.fire(p, wakeId)
+      return await this.fire(p, wakeId)
     } catch (err) {
-      result = { ok: false, error: err instanceof Error ? err.message : String(err) }
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
     }
-    if (result.ok) {
-      this.store.addEvent('wake_sent', p, null, `${wakeId} ${result.link ?? ''}`.trim())
-    } else {
-      this.store.addEvent('wake_failed', p, null, `${wakeId} ${result.status ?? ''} ${result.error}`.replace(/\s+/g, ' '))
-      if (result.retryAfterSeconds) s.retryAfterUntil = now + result.retryAfterSeconds * 1000
-    }
+  }
+
+  private logFire(p: PartyId, label: string, result: FireResult): void {
+    if (result.ok) this.store.addEvent('wake_sent', p, null, `${label} ${result.link ?? ''}`.trim())
+    else this.store.addEvent('wake_failed', p, null, `${label} ${result.status ?? ''} ${result.error}`.replace(/\s+/g, ' ').trim())
   }
 }

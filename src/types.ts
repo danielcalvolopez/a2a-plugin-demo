@@ -51,6 +51,8 @@ export type EventType =
   | 'wake_timeout_forced'
   | 'notify_sent'
   | 'notify_failed'
+  | 'wake_registered'
+  | 'wake_test'
 
 export interface MarketEvent {
   id: number
