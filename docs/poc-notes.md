@@ -55,3 +55,29 @@ On Plus, the only OpenAI agent that reaches the marketplace is Codex, and runnin
 - API tokens can only be generated in the web UI.
 
 **Still to check on the seller's Enterprise standard seat:** Anthropic's docs list cloud sessions for Enterprise *premium* or *Chat + Claude Code* seats. Plan task 0 tests whether a standard seat can run a repo-free task.
+
+## 2026-12 setup and approval run
+
+Run on 2026-12-15 with one Claude account and one Slack workspace playing both sides, following [test-run-checklist.md](test-run-checklist.md). Fresh database (`marketplace-v2.db`). Findings and proposed fixes: [findings-setup.md](findings-setup.md). User guide: [setup-guide.md](setup-guide.md).
+
+**Operator prep (about 1 hour, most of it finding claude.ai screens).** The plugin needed a marketplace sync to move past 1.0.0. The Slack app was created from the manifest. Add to Slack failed with `invalid_team_for_non_distributed_app` until public distribution was turned on.
+
+**Buyer setup (14:46–15:07).** "Set me up" first ran in a Code session, where the plugin's unset bundled connector showed an error. It was redone in plain chat, where it worked. The task was registered and tested at 15:00, and Slack connected to `#buyer` at 15:06.
+
+**Seller setup (15:09–15:18).** The seller answered the brief questions. Claude wrote a garbled `brief.md`, then a clean `brief-2.md`. The task was registered and tested at 15:16, and Slack connected to `#seller` at 15:17.
+
+**Run 2, `neg_f484c0` (agreement, approved in Slack on both sides).**
+
+| Time (UTC) | What happened |
+|---|---|
+| 15:21 | Buyer opened the deal: £380, 18 months, 29 Dec. |
+| 15:21–15:38 | Seller runs did nothing. The first read the plugin's unset connector as "marketplace down". The retry at 15:31 and a manual run had no marketplace connector at all, because Marketplace (Seller) had been switched off in a chat's connector menu and that switch is account-wide. Fixed by plugin 1.1.2 and switching it back on. |
+| 15:38–15:41 | Moves 2–6, about 30 s each. Seller's move 6: £465 × 30, 12 months, 31 Dec. |
+| 15:41–15:50 | Buyer held move 7 because its deal brief said to confirm with the human above £450. Fixed by plugin 1.1.3 and a manual run. |
+| 15:50:18 | Buyer accepted. Both channels got the approval message. |
+| 15:51:37 / 15:51:59 | Approved in `#buyer`, then in `#seller`. Closed as accepted. |
+| 15:52:20 | `outcome.md` in both folders. |
+
+**Run 3, `neg_9a6c3d` (agreement, rejected in Slack).** Opened at 16:00:23, agreed at move 7 at 16:04:04 (£470 × 20, 12 months, 2 Jan). The seller rejected in `#seller` at 16:04:48 and the deal closed as rejected. Both `outcome.md` files were written by 16:05:24. Two later clicks in `#buyer` got the private "not awaiting approval" reply. No interventions. 4 minutes from open to agreement.
+
+The price landed on the buyer's hidden ceiling in Run 3 (£470 of £470) and just under it in Run 2 (£465 of £466.67). The buyer's notes never mention its budget; the seller dropped from £510 to £470 on its own.
