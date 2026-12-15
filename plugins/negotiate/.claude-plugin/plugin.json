@@ -1,7 +1,7 @@
 {
   "name": "negotiate",
   "description": "Negotiate deals with another company's agent through the Alkimi marketplace. Context stays in your own Google Drive.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": { "name": "a2a-relay-demo" },
   "userConfig": {
     "market_url": {
