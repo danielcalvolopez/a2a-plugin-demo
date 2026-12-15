@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import type { EventType, MarketEvent, MoveType, Negotiation, NegotiationStatus, PartyId, PartySettings, SlackSettings, Terms } from './types.ts'
+import type { Approval, EventType, MarketEvent, MoveType, Negotiation, NegotiationStatus, PartyId, PartySettings, SlackSettings, Terms } from './types.ts'
 
 export interface MoveRow {
   negotiation: string
@@ -67,6 +67,16 @@ export class Store {
         slack_team TEXT,
         slack_approver TEXT,
         updated_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS approvals (
+        negotiation TEXT NOT NULL,
+        party TEXT NOT NULL,
+        decision TEXT NOT NULL,
+        source TEXT NOT NULL,
+        by TEXT,
+        reason TEXT,
+        at TEXT NOT NULL,
+        PRIMARY KEY (negotiation, party)
       );
     `)
     // Databases created before terms_hash existed.
@@ -161,6 +171,18 @@ export class Store {
       .run(iso(), negotiation, move)
   }
 
+  saveApproval(negotiation: string, a: Approval): void {
+    this.db
+      .prepare('INSERT INTO approvals (negotiation, party, decision, source, by, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(negotiation, a.party, a.decision, a.source, a.by, a.reason, a.at)
+  }
+
+  approvals(negotiation: string): Approval[] {
+    return this.db
+      .prepare('SELECT party, decision, source, by, reason, at FROM approvals WHERE negotiation = ? ORDER BY at, party')
+      .all(negotiation) as unknown as Approval[]
+  }
+
   partySettings(p: PartyId): PartySettings | undefined {
     const row = this.db.prepare('SELECT * FROM party_settings WHERE party = ?').get(p) as any
     if (!row) return undefined
@@ -189,7 +211,7 @@ export class Store {
   }
 
   clear(): void {
-    this.db.exec('DELETE FROM negotiations; DELETE FROM moves; DELETE FROM events; DELETE FROM party_settings;')
+    this.db.exec('DELETE FROM negotiations; DELETE FROM moves; DELETE FROM events; DELETE FROM party_settings; DELETE FROM approvals;')
   }
 
   close(): void {

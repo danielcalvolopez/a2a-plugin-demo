@@ -5,7 +5,7 @@ import type { Config, Notice, PartyId } from './types.ts'
 const TIMEOUT_MS = 15_000
 
 // Metadata only: never terms or notes.
-function message(config: Config, n: Notice): string {
+function message(config: Config, n: Exclude<Notice, { kind: 'approval' }>): string {
   return n.kind === 'move'
     ? `New move on ${n.negotiation} from ${config.parties[n.from].label}: move ${n.move}, ${n.type}. Your agent is on it.`
     : `${n.negotiation} closed: ${n.status}.`
@@ -13,6 +13,7 @@ function message(config: Config, n: Notice): string {
 
 export function makeNotify(config: Config, parties: Parties, store: Store, fetchFn: typeof fetch = fetch): (n: Notice) => Promise<void> {
   return async (n) => {
+    if (n.kind === 'approval') return
     const recipients: PartyId[] = n.kind === 'move' ? [n.to] : ['a', 'b']
     // One post per distinct webhook; the first party using it decides the @mention.
     const targets = new Map<string, string | undefined>()

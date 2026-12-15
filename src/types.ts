@@ -11,7 +11,18 @@ export interface Terms {
   delivery_date: string
 }
 
-export type NegotiationStatus = 'awaiting_a' | 'awaiting_b' | 'accepted' | 'rejected' | 'expired_max_moves'
+export type NegotiationStatus = 'awaiting_a' | 'awaiting_b' | 'awaiting_approval' | 'accepted' | 'rejected' | 'expired_max_moves'
+
+export type Decision = 'approve' | 'reject'
+
+export interface Approval {
+  party: PartyId
+  decision: Decision
+  source: 'slack' | 'chat'
+  by: string | null
+  reason: string | null
+  at: string
+}
 
 export interface Negotiation {
   id: string
@@ -53,6 +64,8 @@ export type EventType =
   | 'notify_failed'
   | 'wake_registered'
   | 'wake_test'
+  | 'agreed'
+  | 'decided'
 
 export interface MarketEvent {
   id: number
@@ -94,6 +107,7 @@ export interface PartySettings {
 
 export type Notice =
   | { kind: 'move'; to: PartyId; from: PartyId; negotiation: string; move: number; type: MoveType }
+  | { kind: 'approval'; negotiation: string; terms: Terms }
   | { kind: 'closed'; negotiation: string; status: NegotiationStatus }
 
 export interface Limits {
