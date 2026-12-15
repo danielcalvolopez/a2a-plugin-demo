@@ -224,8 +224,11 @@ export class Market {
     this.store.expireLeases(party)
   }
 
-  snapshot(): { negotiations: Negotiation[]; pending: PendingMove[] } {
-    return { negotiations: this.store.negotiations(), pending: this.store.allUnacked().map(toPending) }
+  snapshot(): { negotiations: Array<Negotiation & { approvals: Approvals }>; pending: PendingMove[] } {
+    return {
+      negotiations: this.store.negotiations().map((n) => ({ ...n, approvals: this.approvals(n.id) })),
+      pending: this.store.allUnacked().map(toPending),
+    }
   }
 
   private approvals(negotiation: string): Approvals {

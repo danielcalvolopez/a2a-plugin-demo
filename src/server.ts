@@ -45,6 +45,10 @@ export async function startServer(config: Config, fire?: Fire, notify?: (n: Noti
   const sendNotice = notify ?? makeNotify(config, parties, store)
   market.onNotice = (n) => void sendNotice(n)
   const waker = new Waker(config, store, market, fire ?? makeFire(parties))
+  // Each agent is woken once to record how the deal ended.
+  market.onDecided = () => {
+    for (const p of PARTIES) void waker.nudge(p, 'outcome')
+  }
   const partyForToken = (token: string | undefined): PartyId | null =>
     !token ? null : token === config.parties.a.token ? 'a' : token === config.parties.b.token ? 'b' : null
 
@@ -52,8 +56,16 @@ export async function startServer(config: Config, fire?: Fire, notify?: (n: Noti
   const state = () => ({
     parties: Object.fromEntries(
       PARTIES.map((p) => {
-        const { label, vendor, wake } = config.parties[p]
-        return [p, { label, vendor, wake: wake.kind, ...waker.state(p) }]
+        const { label, vendor } = config.parties[p]
+        const slack = parties.slackSettings(p)
+        return [
+          p,
+          {
+            label, vendor, wake: parties.wake(p).kind, wakeSource: parties.wakeSource(p),
+            slack: slack ? { connected: true, channel: slack.channel } : { connected: false },
+            ...waker.state(p),
+          },
+        ]
       }),
     ),
     ...market.snapshot(),

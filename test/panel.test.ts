@@ -82,3 +82,34 @@ test('panel status follows a round', async () => {
     await own.close()
   }
 })
+
+const T = { price_per_unit: 460, units: 30, warranty_months: 18, delivery_date: '2026-12-28' }
+
+test('state shows approvals and Slack status without secrets', async () => {
+  app.store.saveWake('a', 'https://api.anthropic.com/v1/claude_code/routines/trig_SECRET2/fire', 'tok-secret')
+  app.store.saveSlack('a', { webhookUrl: 'https://hooks.slack.test/secret', channel: '#deals', teamId: 'T1', approver: 'U1' })
+  const { negotiation } = app.market.open('a', T)
+  app.market.send('b', { negotiation, move: 2, type: 'accept', terms: T })
+  app.market.decide('a', { negotiation, decision: 'approve', source: 'chat' })
+  const res = await get('/api/adm/state')
+  const text = await res.text()
+  const s = JSON.parse(text)
+  assert.deepEqual(s.negotiations.find((n: { id: string }) => n.id === negotiation).approvals, { a: 'approve' })
+  assert.equal(s.parties.a.wakeSource, 'registered')
+  assert.equal(s.parties.b.wakeSource, 'config')
+  assert.deepEqual(s.parties.a.slack, { connected: true, channel: '#deals' })
+  assert.deepEqual(s.parties.b.slack, { connected: false })
+  for (const secret of ['tok-secret', 'https://hooks.slack.test/secret', 'SECRET']) assert.ok(!text.includes(secret), secret)
+})
+
+test('panel shows each side of an approval', async () => {
+  const html = await (await get('/panel/adm')).text()
+  const src = /function statusText[\s\S]*?\n}\n/.exec(html)?.[0]
+  assert.ok(src)
+  const statusText = new Function(`${src}; return statusText`)()
+  const s = { parties: { a: { label: 'Buyer' }, b: { label: 'Seller' } } }
+  assert.equal(statusText({ status: 'awaiting_approval', approvals: {} }, s), 'awaiting approval · Buyer … · Seller …')
+  assert.equal(statusText({ status: 'awaiting_approval', approvals: { a: 'approve' } }, s), 'awaiting approval · Buyer ✓ · Seller …')
+  assert.equal(statusText({ status: 'rejected', approvals: { a: 'approve', b: 'reject' } }, s), 'rejected · Buyer ✓ · Seller ✗')
+  assert.equal(statusText({ status: 'awaiting_b', approvals: {} }, s), 'awaiting_b')
+})

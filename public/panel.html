@@ -85,12 +85,19 @@ function activity(id, s) {
   }
 }
 
+// A deal awaiting or past approval shows each side's decision.
+function statusText(n, s) {
+  if (n.status !== 'awaiting_approval' && !Object.keys(n.approvals ?? {}).length) return n.status
+  const mark = (p) => ({ approve: '✓', reject: '✗' })[n.approvals?.[p]] ?? '…'
+  return [n.status.replace('_', ' '), ...['a', 'b'].map((p) => `${s.parties[p].label} ${mark(p)}`)].join(' · ')
+}
+
 function renderParties(s) {
   document.getElementById('parties').innerHTML = Object.entries(s.parties).map(([id, p]) => {
     const age = p.inFlight ? Math.round((Date.now() - p.inFlight.sentAt) / 1000) : null
     const act = activity(id, s)
     return `<div class="party">
-      <div><strong>${esc(p.label)}</strong> <span class="meta">${esc(p.vendor)} · wake: ${esc(p.wake)}</span></div>
+      <div><strong>${esc(p.label)}</strong> <span class="meta">${esc(p.vendor)} · wake: ${esc(p.wake)}${p.wakeSource === 'registered' ? ' (registered)' : ''} · Slack: ${p.slack?.connected ? esc(p.slack.channel) : 'not connected'}</span></div>
       <div class="flags"><span class="status${act.active ? ' on' : ''}"><span class="dot" aria-hidden="true"></span>${esc(act.text)}</span>${p.paused ? '<span class="bad">wake paused</span>' : ''}${p.stalled ? '<span class="bad">stalled</span>' : ''}</div>
       <div class="flags" style="grid-column:1/-1">
         <span>in flight: ${p.inFlight ? `<code>${esc(p.inFlight.wakeId)}</code> ${age}s ago` : 'none'}</span>
@@ -113,7 +120,7 @@ async function refresh() {
     renderParties(s)
     const label = (p) => esc(s.parties[p]?.label ?? p)
     document.getElementById('negotiations').innerHTML = table(['Id', 'Status', 'Moves', 'Final terms'],
-      s.negotiations.map((n) => [`<code>${esc(n.id)}</code>`, esc(n.status), n.moves, esc(terms(n.final_terms))]))
+      s.negotiations.map((n) => [`<code>${esc(n.id)}</code>`, esc(statusText(n, s)), n.moves, esc(terms(n.final_terms))]))
     document.getElementById('pending').innerHTML = table(['Negotiation', 'Move', 'From', 'Type', 'Terms', 'Note', 'Sent'],
       s.pending.map((m) => [`<code>${esc(m.negotiation)}</code>`, m.move, label(m.from), esc(m.type), esc(terms(m.terms)), esc(m.note), time(m.sent_at)]))
     document.getElementById('events').innerHTML = table(['Time', 'Event', 'Party', 'Negotiation', 'Detail'],

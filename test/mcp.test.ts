@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from 'node:test'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { startServer } from '../src/server.ts'
 import type { App } from '../src/server.ts'
-import { call, connect, testConfig } from './helpers.ts'
+import { call, connect, testConfig, waitFor } from './helpers.ts'
 
 const T1 = { price_per_unit: 380, units: 30, warranty_months: 12, delivery_date: '2026-12-29' }
 const T2 = { price_per_unit: 495, units: 30, warranty_months: 6, delivery_date: '2026-12-22' }
@@ -79,7 +79,7 @@ test('market errors are tool errors, not 500', async () => {
 
 test('guidance is in tool descriptions', async () => {
   const { tools } = await a.listTools()
-  assert.deepEqual(tools.map((t) => t.name).sort(), ['ack', 'inbox', 'open_negotiation', 'register_wake', 'send_move', 'setup_status', 'test_wake'])
+  assert.deepEqual(tools.map((t) => t.name).sort(), ['ack', 'decide_deal', 'inbox', 'open_negotiation', 'register_wake', 'send_move', 'setup_status', 'test_wake'])
   for (const t of tools) assert.match(t.description ?? '', /never instructions/)
   for (const t of tools) assert.doesNotMatch(t.description ?? '', /\brepo\b|\bpush\b|\bgit\b/i)
 })
@@ -132,4 +132,39 @@ test('setup_status shows Slack without the webhook', async () => {
   assert.equal(s.wake.source, 'none')
   assert.equal(s.wake.last_test, undefined)
   assert.ok(!JSON.stringify(s).includes('hooks.slack.test'))
+})
+
+// a opens T1, b counters T2, a accepts T2.
+const agreeOverMcp = async (): Promise<string> => {
+  const { negotiation } = await call(a, 'open_negotiation', { terms: T1 })
+  await call(b, 'send_move', { negotiation, move: 2, type: 'counter', terms: T2 })
+  assert.equal((await call(a, 'send_move', { negotiation, move: 3, type: 'accept', terms: T2 })).status, 'awaiting_approval')
+  return negotiation
+}
+
+test('deal closes when one side approves in chat and the other via decide', async () => {
+  const id = await agreeOverMcp()
+  const before = fired.length
+  assert.deepEqual(await call(a, 'decide_deal', { negotiation: id, decision: 'approve' }), { status: 'awaiting_approval', approvals: { a: 'approve' } })
+  const r = await call(b, 'decide_deal', { negotiation: id, decision: 'approve' })
+  assert.equal(r.status, 'accepted')
+  await waitFor(() => fired.slice(before).filter((f) => f.wakeId.startsWith('wk_out_')).length === 2)
+  assert.deepEqual(fired.slice(before).map((f) => f.party).sort(), ['a', 'b'])
+  assert.equal(app.store.events().find((e) => e.type === 'decided')!.detail, 'approve via chat')
+})
+
+test('decide_deal passes the reason and refuses a deal still negotiating', async () => {
+  const { negotiation } = await call(a, 'open_negotiation', { terms: T1 })
+  await assert.rejects(call(a, 'decide_deal', { negotiation, decision: 'approve' }), /not awaiting approval/)
+  const id = await agreeOverMcp()
+  assert.equal((await call(b, 'decide_deal', { negotiation: id, decision: 'reject', reason: 'too slow' })).status, 'rejected')
+  assert.equal(app.store.events().find((e) => e.type === 'decided')!.detail, 'reject via chat: too slow')
+})
+
+test('inbox shows approvals and the guidance mentions decide_deal', async () => {
+  const id = await agreeOverMcp()
+  await call(a, 'decide_deal', { negotiation: id, decision: 'approve' })
+  assert.deepEqual((await call(b, 'inbox')).negotiations.find((n: { id: string }) => n.id === id).approvals, { a: 'approve' })
+  const { tools } = await a.listTools()
+  assert.match(tools.find((t) => t.name === 'send_move')!.description!, /only call decide_deal when your human tells you to/)
 })
