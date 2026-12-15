@@ -9,7 +9,7 @@ before(async () => {
   const config = testConfig()
   config.parties.a.wake = { kind: 'claude-task', url: 'https://x/trig_SECRET/fire', token: 'sk-SECRET' }
   config.parties.b.wake = { kind: 'github-dispatch', repo: 'me/repo', token: 'pat_SECRET' }
-  app = await startServer(config, async () => ({ ok: true }))
+  app = await startServer(config, async () => ({ ok: true }), async () => {})
 })
 after(() => app.close())
 
