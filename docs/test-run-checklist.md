@@ -24,7 +24,8 @@ To undo all three later: rename the folder back, resume the old task, and start 
 
 Do the buyer completely before you add the seller's connector, so no screenshot shows both connectors.
 
-- [ ] **Install the plugin.** Customize → Plugins → add the marketplace `danielcalvolopez/a2a-plugin-demo`, then install `negotiate`. If it was already installed, update it and check that it shows 1.1.0. → **01**, **02**
+- [ ] **Install the plugin.** Customize → Plugins → **Add ▾ → Add marketplace**, URL `danielcalvolopez/a2a-plugin-demo`, keep "Sync automatically" on, **Sync**, then install **Negotiate**. Check that its page shows **v1.1.0**. Do not click **Connect** on `market` or **Finish setup**: the test uses the custom connectors below, and both together would show every marketplace tool twice. → **01**, **02**
+  - Already added? "This marketplace is already added" means the dialog won't sync it. Go to **Manage marketplaces** and sync it there. If the plugin still shows the old version, remove the marketplace there and add it again. Removing only the plugin doesn't refresh claude.ai's copy of the repo. (Found in the 2026-12-15 run.)
 - [ ] **Add the marketplace connector.** Customize → Connectors → Add custom connector. Name: `Marketplace (Buyer)`. URL: `https://<NGROK_DOMAIN>/mcp/<PARTY_A_TOKEN>`. Take the screenshot with the URL field empty, or crop the URL out. → **03**
 - [ ] **Connect Google Drive.** If it isn't connected yet, connect it. → **04**
 - [ ] **Set me up.** In a new chat, with only `Marketplace (Buyer)` and Google Drive on, type: `Set me up for the negotiation marketplace.` Claude creates `Negotiations (Buyer)` and explains the cloud task.
