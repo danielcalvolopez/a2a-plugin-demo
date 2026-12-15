@@ -1,0 +1,20 @@
+{
+  "_metadata": { "major_version": 1, "minor_version": 1 },
+  "display_information": {
+    "name": "Negotiation marketplace",
+    "description": "Tells you when your agent's deal needs your approval, with Approve and Reject buttons."
+  },
+  "features": {
+    "bot_user": { "display_name": "Negotiation marketplace", "always_online": false }
+  },
+  "oauth_config": {
+    "redirect_urls": ["https://<NGROK_DOMAIN>/slack/oauth"],
+    "scopes": { "bot": ["incoming-webhook"] }
+  },
+  "settings": {
+    "interactivity": { "is_enabled": true, "request_url": "https://<NGROK_DOMAIN>/slack/actions" },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

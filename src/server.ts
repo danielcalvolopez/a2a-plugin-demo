@@ -8,7 +8,7 @@ import { Market } from './market.ts'
 import { makeNotify } from './notify.ts'
 import { handleMcp } from './mcp.ts'
 import { Parties } from './parties.ts'
-import { handleSlackAction } from './slack.ts'
+import { handleSlackAction, SlackApp } from './slack.ts'
 import { Store } from './store.ts'
 import type { Config, Notice, PartyId } from './types.ts'
 import { Waker } from './waker.ts'
@@ -51,6 +51,7 @@ export async function startServer(
   const sendNotice = notify ?? makeNotify(config, parties, store, fetchFn)
   market.onNotice = (n) => void sendNotice(n)
   const waker = new Waker(config, store, market, fire ?? makeFire(parties))
+  const slack = new SlackApp(config, store, fetchFn)
   // Each agent is woken once to record how the deal ended.
   market.onDecided = () => {
     for (const p of PARTIES) void waker.nudge(p, 'outcome')
@@ -113,6 +114,11 @@ export async function startServer(
       const segments = new URL(req.url ?? '/', 'http://localhost').pathname.split('/')
       if (await handlePanel(req, res, segments)) return
       const [, root, token] = segments
+      if (root === 'slack' && token === 'oauth' && segments.length === 3) {
+        if (req.method !== 'GET') return send(res, 405, 'Method not allowed')
+        const { status, html } = await slack.handleOAuth(new URL(req.url ?? '/', 'http://localhost').searchParams)
+        return void res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(html)
+      }
       // Slack signs these; the signature, not a token in the URL, is the check.
       if (root === 'slack' && token === 'actions' && segments.length === 3) {
         if (req.method !== 'POST') return send(res, 405, 'Method not allowed')
@@ -130,7 +136,7 @@ export async function startServer(
       } catch {
         return send(res, 400, 'Invalid JSON')
       }
-      await handleMcp(req, res, body, { config, market, waker, parties, store }, party)
+      await handleMcp(req, res, body, { config, market, waker, parties, store, slack }, party)
     } catch (err) {
       console.error('Request failed:', err)
       if (!res.headersSent) send(res, 500, 'Internal server error')

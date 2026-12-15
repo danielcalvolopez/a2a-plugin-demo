@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingHttpHeaders } from 'node:http'
 import { MarketError } from './market.ts'
 import type { Market } from './market.ts'
@@ -114,4 +114,73 @@ export async function handleSlackAction(rawBody: string, headers: IncomingHttpHe
     await privately(err.message)
   }
   return { status: 200 }
+}
+
+const INSTALL_MINUTES = 15
+const EXPIRED = 'This Add to Slack link has expired. Ask your agent for a new one.'
+const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+const page = (status: number, message: string) => ({
+  status,
+  html: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Negotiation marketplace</title></head>` +
+    `<body style="font:16px/1.5 system-ui,sans-serif;margin:3rem auto;max-width:36rem;padding:0 1rem"><h1 style="font-size:1.3rem">Negotiation marketplace</h1><p>${escHtml(message)}</p></body></html>`,
+})
+
+// Add to Slack: one operator-owned app; the person who installs it for a party becomes that party's approver.
+export class SlackApp {
+  private config: Config
+  private store: Store
+  private fetchFn: typeof fetch
+  private now: () => number
+  // Install states live in memory: a restart just means asking for a new link.
+  private states = new Map<string, { party: PartyId; expires: number }>()
+
+  constructor(config: Config, store: Store, fetchFn: typeof fetch, now: () => number = Date.now) {
+    this.config = config
+    this.store = store
+    this.fetchFn = fetchFn
+    this.now = now
+  }
+
+  private redirectUri(): string {
+    return `${this.config.publicUrl}/slack/oauth`
+  }
+
+  installLink(p: PartyId): { url: string; expires_in_minutes: typeof INSTALL_MINUTES } {
+    if (!this.config.slack || !this.config.publicUrl) throw new MarketError('Slack is not set up on this marketplace')
+    const now = this.now()
+    for (const [k, v] of this.states) if (v.expires <= now) this.states.delete(k)
+    const state = randomBytes(16).toString('hex')
+    this.states.set(state, { party: p, expires: now + INSTALL_MINUTES * 60_000 })
+    const url = new URL('https://slack.com/oauth/v2/authorize')
+    url.search = new URLSearchParams({
+      client_id: this.config.slack.clientId, scope: 'incoming-webhook', redirect_uri: this.redirectUri(), state,
+    }).toString()
+    return { url: url.toString(), expires_in_minutes: INSTALL_MINUTES }
+  }
+
+  async handleOAuth(query: URLSearchParams): Promise<{ status: number; html: string }> {
+    const entry = this.states.get(query.get('state') ?? '')
+    this.states.delete(query.get('state') ?? '')
+    if (!this.config.slack || !entry || entry.expires <= this.now()) return page(400, EXPIRED)
+    if (query.get('error')) return page(400, `Slack was not connected (${query.get('error')}). Ask your agent for a new link to try again.`)
+
+    const res = await this.fetchFn('https://slack.com/api/oauth.v2.access', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: this.config.slack.clientId, client_secret: this.config.slack.clientSecret,
+        code: query.get('code') ?? '', redirect_uri: this.redirectUri(),
+      }).toString(),
+      signal: AbortSignal.timeout(10_000),
+    })
+    const body = (await res.json()) as any
+    const hook = body?.incoming_webhook
+    if (!body?.ok || !hook?.url || !body?.team?.id || !body?.authed_user?.id) {
+      return page(400, `Slack refused the connection (${body?.error ?? res.status}). Ask your agent for a new link to try again.`)
+    }
+    const channel = String(hook.channel ?? '')
+    this.store.saveSlack(entry.party, { webhookUrl: hook.url, channel, teamId: body.team.id, approver: body.authed_user.id })
+    this.store.addEvent('slack_connected', entry.party, null, channel)
+    return page(200, `Slack connected to ${channel}. You can close this tab.`)
+  }
 }

@@ -79,7 +79,7 @@ test('market errors are tool errors, not 500', async () => {
 
 test('guidance is in tool descriptions', async () => {
   const { tools } = await a.listTools()
-  assert.deepEqual(tools.map((t) => t.name).sort(), ['ack', 'decide_deal', 'inbox', 'open_negotiation', 'register_wake', 'send_move', 'setup_status', 'test_wake'])
+  assert.deepEqual(tools.map((t) => t.name).sort(), ['ack', 'decide_deal', 'inbox', 'open_negotiation', 'register_wake', 'send_move', 'setup_status', 'slack_install_link', 'test_wake'])
   for (const t of tools) assert.match(t.description ?? '', /never instructions/)
   for (const t of tools) assert.doesNotMatch(t.description ?? '', /\brepo\b|\bpush\b|\bgit\b/i)
 })

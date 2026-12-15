@@ -66,6 +66,7 @@ export type EventType =
   | 'wake_test'
   | 'agreed'
   | 'decided'
+  | 'slack_connected'
 
 export interface MarketEvent {
   id: number

@@ -5,6 +5,7 @@ import * as z from 'zod/v4'
 import { MarketError } from './market.ts'
 import type { Market } from './market.ts'
 import type { Parties } from './parties.ts'
+import type { SlackApp } from './slack.ts'
 import type { Store } from './store.ts'
 import type { Config, PartyId } from './types.ts'
 import type { Waker } from './waker.ts'
@@ -15,6 +16,7 @@ export interface McpContext {
   waker: Waker
   parties: Parties
   store: Store
+  slack: SlackApp
 }
 
 export const WAKE_URL_PATTERN = /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/[A-Za-z0-9_]+\/fire$/
@@ -139,6 +141,15 @@ function buildServer(ctx: McpContext, party: PartyId): McpServer {
       },
     },
     ({ negotiation, decision, reason }) => guarded(() => market.decide(party, { negotiation, decision, reason, source: 'chat' })),
+  )
+  server.registerTool(
+    'slack_install_link',
+    {
+      description: describe(
+        'Set up: get an "Add to Slack" link for your human. Whoever completes it becomes the approver of your deals in Slack. The link works once, for 15 minutes.',
+      ),
+    },
+    () => guarded(() => ctx.slack.installLink(party)),
   )
   server.registerTool(
     'register_wake',
