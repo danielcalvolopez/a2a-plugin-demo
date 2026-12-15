@@ -33,11 +33,21 @@ const sendJson = (res: ServerResponse, body: unknown) => {
   res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body))
 }
 
-async function readBody(req: IncomingMessage): Promise<string> {
+class BodyTooLarge extends Error {}
+
+async function readBody(req: IncomingMessage, maxBytes = Infinity): Promise<string> {
   const chunks: Buffer[] = []
-  for await (const chunk of req) chunks.push(chunk as Buffer)
+  let size = 0
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length
+    if (size > maxBytes) throw new BodyTooLarge()
+    chunks.push(chunk as Buffer)
+  }
   return Buffer.concat(chunks).toString('utf8')
 }
+
+// Slack interaction payloads are a few KB; this route is public, so cap what it reads.
+const SLACK_BODY_MAX = 64 * 1024
 
 export async function startServer(
   config: Config,
@@ -122,7 +132,15 @@ export async function startServer(
       // Slack signs these; the signature, not a token in the URL, is the check.
       if (root === 'slack' && token === 'actions' && segments.length === 3) {
         if (req.method !== 'POST') return send(res, 405, 'Method not allowed')
-        const { status } = await handleSlackAction(await readBody(req), req.headers, { config, market, parties, store, fetchFn })
+        let raw: string
+        try {
+          raw = await readBody(req, SLACK_BODY_MAX)
+        } catch (err) {
+          if (!(err instanceof BodyTooLarge)) throw err
+          res.setHeader('connection', 'close')
+          return send(res, 413, 'Payload too large')
+        }
+        const { status } = await handleSlackAction(raw, req.headers, { config, market, parties, store, fetchFn })
         return send(res, status)
       }
       if (root !== 'mcp' || segments.length > 3) return send(res, 404, 'Not found')

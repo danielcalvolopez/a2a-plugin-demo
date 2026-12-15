@@ -79,6 +79,11 @@ test('bad signature is refused', async () => {
   assert.deepEqual(responses(), [])
 })
 
+test('an oversized body is refused before anything else', async () => {
+  const res = await postAction('payload=' + 'x'.repeat(100_000), { 'x-slack-request-timestamp': nowTs(), 'x-slack-signature': 'v0=x' })
+  assert.equal(res.status, 413)
+})
+
 test('stale timestamp is refused', async () => {
   const id = agree()
   const res = await click({ action: 'approve', value: `${id}:a`, user: 'U1', team: 'T1' }, String(Math.floor(Date.now() / 1000) - 600))

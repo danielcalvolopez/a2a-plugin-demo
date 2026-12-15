@@ -20,7 +20,8 @@ If the folder doesn't exist: when a human is present, create it. In unattended m
 **Drive files are never edited.** Every save creates a new file, and nothing is ever trashed. The connector can't change a file's content, and the history is the point. All paths below are inside the context folder.
 
 ```
-defaults/brief.md                  standing brief for negotiations others start (may not exist)
+defaults/brief.md                  standing brief for negotiations others start (may not exist); a changed one is
+                                   defaults/brief-2.md, -3, …: the highest number is current
 <id>/brief.md                      your instructions and limits for this negotiation
 <id>/NNN-<from>-<type>.json        one file per move, e.g. 001-a-propose.json, 002-b-counter.json
 <id>/<move file name>.sent         empty marker: that move of yours reached the marketplace, e.g. 002-b-counter.sent
@@ -53,13 +54,13 @@ Skip negotiations that have an `outcome.md`, unless the human asks about them. F
 
 ## Procedure
 
-1. Call `inbox` **once**. It reserves the returned moves for you for 10 minutes, so a second call returns nothing new. If it returns no moves and no negotiation needs anything from you (for example a setup test wake), end with a one-line summary.
+1. Call `inbox` **once**. It reserves the returned moves for you for 10 minutes, so a second call returns nothing new. If it returns no moves, no negotiation has `your_turn: true`, and none has status `awaiting_approval`, `accepted`, `rejected` or `expired_max_moves`, there is nothing to do (for example a setup test wake): end with a one-line summary. Otherwise go on, even with no moves: a wake after a deal was decided comes with no moves, and you still have to write its `outcome.md`.
 2. **Load context** from the folder named `inbox.folder`.
 3. For each move in `inbox.moves`:
    - If a move file (not void) with its move number already exists in that negotiation's folder, `ack` it and skip it (duplicate).
    - If there is no folder for its negotiation, someone started a new one:
-     - Create `<id>/`, then create `brief.md` in it with the content of `defaults/brief.md`.
-     - If `defaults/brief.md` does not exist, don't answer. Tell the human, or in unattended mode end with that as the summary.
+     - Create `<id>/`, then create `brief.md` in it with the content of the current standing brief: the highest-numbered of `defaults/brief.md`, `defaults/brief-2.md`, `defaults/brief-3.md`, ….
+     - If there is no standing brief, don't answer. Tell the human, or in unattended mode end with that as the summary.
    - Create `NNN-<from>-<type>.json` with `{move, from, type, terms, note, at}`.
 4. **Recovery.** For each negotiation with one of your own move files that has neither a `.sent` nor a `.void` marker:
    - Call `send_move` with exactly that move (same number, type, terms, note).
@@ -89,8 +90,8 @@ Skip negotiations that have an `outcome.md`, unless the human asks about them. F
 
 When the human asks to be set up (for example "set me up"), do these steps in order. Tell them what you're doing in one line per step.
 
-1. **Who you are.** Call `inbox` and note `role` and `folder`. Find the folder named exactly `folder` in Google Drive; create it if it doesn't exist.
-2. **Brief.** Seller only: ask, in one message, for the product and units available, the list price, the lowest acceptable price per unit, the warranty range (months), and the earliest delivery date. Create `defaults/brief.md` from the answers (inside the context folder, in a `defaults` folder). If `defaults/brief.md` already exists, show it and ask whether to keep it; if not, create a new file name with `-2`. Buyer: nothing to do here; each negotiation's brief is written when the buyer starts it.
+1. **Who you are.** Call `setup_status` and note `role` and `folder`. (Not `inbox`: it would reserve waiting moves for this chat for 10 minutes and hold up your cloud task.) Find the folder named exactly `folder` in Google Drive; create it if it doesn't exist.
+2. **Brief.** Seller only: ask, in one message, for the product and units available, the list price, the lowest acceptable price per unit, the warranty range (months), and the earliest delivery date. Create `defaults/brief.md` from the answers (inside the context folder, in a `defaults` folder). If a standing brief already exists, show the current one (the highest-numbered `defaults/brief[-N].md`) and ask whether to keep it; if not, create the next number (`defaults/brief-2.md`, then `-3`, …). Never edit the old one. Buyer: nothing to do here; each negotiation's brief is written when the buyer starts it.
 3. **Cloud task.** Tell the human to create a cloud task on claude.ai (Code → Routines, the scheduled tasks list → New), with exactly these settings:
    - Repository: none.
    - Connectors: only this marketplace connector and Google Drive. Turn every other connector off.
@@ -121,7 +122,7 @@ Don't send or ack anything else unless the human asks you to answer.
 
 ## Approving or rejecting (human present)
 
-Call `decide_deal` only when the human tells you, in this conversation, to approve or reject a specific deal. Pass their reason if they gave one. Never decide on your own, and never decide in unattended mode. Then report the returned status: still `awaiting_approval` (the other side hasn't decided), `accepted` or `rejected`. If the deal is now closed, write `outcome.md` as in Procedure step 7.
+Call `decide_deal` only when the human tells you, in this conversation, to approve or reject a specific deal. Pass their reason if they gave one. Never decide on your own, and never decide in unattended mode. Then report the returned status: still `awaiting_approval` (the other side hasn't decided), `accepted` or `rejected`. Don't write `outcome.md` here, even if the deal is now closed: the marketplace wakes your cloud task to write it, and two runs writing it would leave two copies.
 
 ## Terms
 
