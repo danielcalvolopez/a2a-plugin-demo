@@ -8,6 +8,7 @@ import { Market } from './market.ts'
 import { makeNotify } from './notify.ts'
 import { handleMcp } from './mcp.ts'
 import { Parties } from './parties.ts'
+import { handleSlackAction } from './slack.ts'
 import { Store } from './store.ts'
 import type { Config, Notice, PartyId } from './types.ts'
 import { Waker } from './waker.ts'
@@ -38,11 +39,16 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-export async function startServer(config: Config, fire?: Fire, notify?: (n: Notice) => Promise<void>): Promise<App> {
+export async function startServer(
+  config: Config,
+  fire?: Fire,
+  notify?: (n: Notice) => Promise<void>,
+  fetchFn: typeof fetch = fetch,
+): Promise<App> {
   const store = new Store(config.dbPath)
   const parties = new Parties(config, store)
   const market = new Market(config, store)
-  const sendNotice = notify ?? makeNotify(config, parties, store)
+  const sendNotice = notify ?? makeNotify(config, parties, store, fetchFn)
   market.onNotice = (n) => void sendNotice(n)
   const waker = new Waker(config, store, market, fire ?? makeFire(parties))
   // Each agent is woken once to record how the deal ended.
@@ -107,6 +113,12 @@ export async function startServer(config: Config, fire?: Fire, notify?: (n: Noti
       const segments = new URL(req.url ?? '/', 'http://localhost').pathname.split('/')
       if (await handlePanel(req, res, segments)) return
       const [, root, token] = segments
+      // Slack signs these; the signature, not a token in the URL, is the check.
+      if (root === 'slack' && token === 'actions' && segments.length === 3) {
+        if (req.method !== 'POST') return send(res, 405, 'Method not allowed')
+        const { status } = await handleSlackAction(await readBody(req), req.headers, { config, market, parties, store, fetchFn })
+        return send(res, status)
+      }
       if (root !== 'mcp' || segments.length > 3) return send(res, 404, 'Not found')
       const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1]
       const party = partyForToken(segments.length === 3 ? token : bearer)

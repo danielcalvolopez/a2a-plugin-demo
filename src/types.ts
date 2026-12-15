@@ -125,4 +125,8 @@ export interface Config {
   port: number
   adminToken: string
   dbPath: string
+  // The operator's one Slack app (Add to Slack and button clicks).
+  slack?: { clientId: string; clientSecret: string; signingSecret: string }
+  // Where this marketplace is reachable from outside, e.g. https://<NGROK_DOMAIN>.
+  publicUrl?: string
 }

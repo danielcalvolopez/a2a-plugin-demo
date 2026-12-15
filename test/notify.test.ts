@@ -99,3 +99,37 @@ test('a configured member ID is @mentioned at the start of each message', async 
     '<@U012ABCDEF> neg_8f3a closed: accepted.',
   ])
 })
+
+test('approval notice posts terms and buttons to each party with Slack', async () => {
+  const c = config()
+  const store = new Store(':memory:')
+  store.saveSlack('a', { webhookUrl: 'https://hooks.slack.test/A', channel: '#deals', teamId: 'T1', approver: 'U1' })
+  store.saveSlack('b', { webhookUrl: 'https://hooks.slack.test/A', channel: '#deals', teamId: 'T1', approver: 'U1' })
+  const { calls, fetchFn } = capture(() => new Response('ok'))
+  const terms = { price_per_unit: 460, units: 30, warranty_months: 18, delivery_date: '2026-12-28' }
+  await notifier(c, store, fetchFn)({ kind: 'approval', negotiation: 'neg_8f3a', terms })
+  assert.equal(calls.length, 2)
+  const [forA, forB] = calls.map((x) => JSON.parse(String(x.init.body)))
+  const text = '<@U1> Deal agreed on neg_8f3a with Seller (Brightside Refurb): £460 × 30 (£13,800), 18-month warranty, delivery 2026-12-28. Approve?'
+  assert.equal(forA.text, text)
+  assert.equal(forA.blocks[0].type, 'section')
+  assert.equal(forA.blocks[0].text.text, text)
+  assert.equal(forA.blocks[1].type, 'actions')
+  assert.deepEqual(forA.blocks[1].elements.map((e: any) => [e.action_id, e.style, e.value]), [
+    ['approve', 'primary', 'neg_8f3a:a'],
+    ['reject', 'danger', 'neg_8f3a:a'],
+  ])
+  assert.match(forB.text, /with Buyer \(Northgate Design\)/)
+  assert.equal(forB.blocks[1].elements[0].value, 'neg_8f3a:b')
+  assert.deepEqual(store.events().map((e) => [e.type, e.party]), [['notify_sent', 'a'], ['notify_sent', 'b']])
+})
+
+test('approval notice without a registered approver has no buttons and points to chat', async () => {
+  const { calls, fetchFn } = capture(() => new Response('ok'))
+  const terms = { price_per_unit: 460, units: 30, warranty_months: 18, delivery_date: '2026-12-28' }
+  await notifier(config('https://hooks.slack.test/A'), new Store(':memory:'), fetchFn)({ kind: 'approval', negotiation: 'neg_8f3a', terms })
+  assert.equal(calls.length, 1)
+  const body = JSON.parse(String(calls[0].init.body))
+  assert.match(body.text, /Approve or reject in Claude chat\.$/)
+  assert.equal(body.blocks, undefined)
+})

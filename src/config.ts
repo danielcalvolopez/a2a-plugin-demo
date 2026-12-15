@@ -36,7 +36,16 @@ export function loadConfig(file: string, env: NodeJS.ProcessEnv): Config {
   if ([raw.parties.a.token, raw.parties.b.token].includes(adminToken)) {
     throw new Error('ADMIN_TOKEN must be distinct from the party tokens')
   }
+  const slackVars = ['SLACK_CLIENT_ID', 'SLACK_CLIENT_SECRET', 'SLACK_SIGNING_SECRET'] as const
+  const slackSet = slackVars.filter((v) => env[v])
+  if (slackSet.length > 0 && slackSet.length < slackVars.length) {
+    throw new Error(`Set all of ${slackVars.join(', ')} or none; missing ${slackVars.filter((v) => !env[v]).join(', ')}`)
+  }
   return {
+    ...(slackSet.length > 0 && {
+      slack: { clientId: env.SLACK_CLIENT_ID!, clientSecret: env.SLACK_CLIENT_SECRET!, signingSecret: env.SLACK_SIGNING_SECRET! },
+    }),
+    ...(env.PUBLIC_URL && { publicUrl: env.PUBLIC_URL.replace(/\/+$/, '') }),
     parties: raw.parties,
     limits: raw.limits,
     port: Number(env.MARKET_PORT ?? 4317),

@@ -71,3 +71,16 @@ test('roles are read from config', () => {
   assert.equal(c.parties.a.role, 'buyer')
   assert.equal(c.parties.b.role, 'seller')
 })
+
+test('Slack app settings: all three or none', () => {
+  const slackEnv = { SLACK_CLIENT_ID: 'cid', SLACK_CLIENT_SECRET: 'csec', SLACK_SIGNING_SECRET: 'sec' }
+  assert.equal(loadConfig(write(raw()), env).slack, undefined)
+  assert.deepEqual(loadConfig(write(raw()), { ...env, ...slackEnv }).slack, { clientId: 'cid', clientSecret: 'csec', signingSecret: 'sec' })
+  const { SLACK_CLIENT_SECRET, ...partial } = slackEnv
+  assert.throws(() => loadConfig(write(raw()), { ...env, ...partial }), /SLACK_CLIENT_SECRET/)
+})
+
+test('PUBLIC_URL is read without a trailing slash', () => {
+  assert.equal(loadConfig(write(raw()), env).publicUrl, undefined)
+  assert.equal(loadConfig(write(raw()), { ...env, PUBLIC_URL: 'https://market.test/' }).publicUrl, 'https://market.test')
+})
