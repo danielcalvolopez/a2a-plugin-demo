@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { makeFire } from '../src/fire.ts'
+import { Parties } from '../src/parties.ts'
+import { Store } from '../src/store.ts'
 import { testConfig } from './helpers.ts'
 
 type Captured = { url: string; init: RequestInit }
@@ -14,11 +16,13 @@ const capture = (response: () => Response) => {
   return { calls, fetchFn }
 }
 
+// a: a registered Claude task; b: a config-file GitHub dispatch.
 const config = () => {
   const c = testConfig()
-  c.parties.a.wake = { kind: 'claude-task', url: 'https://api.anthropic.com/v1/claude_code/routines/trig_1/fire', token: 'sk-ant-oat01-x' }
   c.parties.b.wake = { kind: 'github-dispatch', repo: 'danielcalvolopez/poc-seller-context', token: 'github_pat_x' }
-  return c
+  const store = new Store(':memory:')
+  store.saveWake('a', 'https://api.anthropic.com/v1/claude_code/routines/trig_1/fire', 'sk-ant-oat01-x')
+  return new Parties(c, store)
 }
 
 test('claude task call shape', async () => {
@@ -63,7 +67,7 @@ test('non-2xx without retry-after', async () => {
 
 test('none makes no call', async () => {
   const { calls, fetchFn } = capture(() => new Response(null, { status: 204 }))
-  const r = await makeFire(testConfig(), fetchFn)('a', 'wk_1')
+  const r = await makeFire(new Parties(testConfig(), new Store(':memory:')), fetchFn)('a', 'wk_1')
   assert.deepEqual(r, { ok: true })
   assert.equal(calls.length, 0)
 })

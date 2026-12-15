@@ -14,8 +14,8 @@ const write = (raw: unknown) => {
 const limits = { maxMoves: 8, noteMaxChars: 1000, leaseSeconds: 600, wakeTimeoutSeconds: 600, maxWakeAttempts: 3, maxWakesPerHour: 20 }
 const raw = (wakeA: unknown = { kind: 'claude-task', url: 'env:A_WAKE_URL', token: 'env:A_WAKE_TOKEN' }) => ({
   parties: {
-    a: { label: 'Buyer', vendor: 'Claude', token: 'env:PARTY_A_TOKEN', wake: wakeA },
-    b: { label: 'Seller', vendor: 'Codex', token: 'env:PARTY_B_TOKEN', wake: { kind: 'none' } },
+    a: { label: 'Buyer', vendor: 'Claude', role: 'buyer', token: 'env:PARTY_A_TOKEN', wake: wakeA },
+    b: { label: 'Seller', vendor: 'Codex', role: 'seller', token: 'env:PARTY_B_TOKEN', wake: { kind: 'none' } },
   },
   limits,
 })
@@ -58,4 +58,16 @@ test('a Slack mention whose env var is unset is dropped, keeping the webhook', (
   const e = { ...env, A_SLACK_WEBHOOK: 'https://hooks/x' }
   assert.deepEqual(loadConfig(write(withNotify), e).parties.a.notify, { kind: 'slack', webhookUrl: 'https://hooks/x' })
   assert.equal(loadConfig(write(withNotify), { ...e, A_SLACK_MEMBER_ID: 'U1' }).parties.a.notify?.mention, 'U1')
+})
+
+test('a party without a role is an error', () => {
+  const r = raw()
+  delete (r.parties.b as { role?: string }).role
+  assert.throws(() => loadConfig(write(r), env), /role/)
+})
+
+test('roles are read from config', () => {
+  const c = loadConfig(write(raw()), env)
+  assert.equal(c.parties.a.role, 'buyer')
+  assert.equal(c.parties.b.role, 'seller')
 })

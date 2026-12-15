@@ -1,5 +1,7 @@
 export type PartyId = 'a' | 'b'
 
+export type Role = 'buyer' | 'seller'
+
 export type MoveType = 'propose' | 'counter' | 'accept' | 'reject'
 
 export interface Terms {
@@ -69,9 +71,23 @@ export type NotifyConfig = { kind: 'slack'; webhookUrl: string; mention?: string
 export interface PartyConfig {
   label: string
   vendor: string
+  role: Role
   token: string
   wake: WakeConfig
   notify?: NotifyConfig
+}
+
+export interface SlackSettings {
+  webhookUrl: string
+  channel: string
+  teamId: string
+  approver: string
+}
+
+export interface PartySettings {
+  wake?: { url: string; token: string }
+  slack?: SlackSettings
+  updated_at: string
 }
 
 export type Notice =

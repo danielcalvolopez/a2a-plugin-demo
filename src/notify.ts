@@ -1,3 +1,4 @@
+import type { Parties } from './parties.ts'
 import type { Store } from './store.ts'
 import type { Config, Notice, PartyId } from './types.ts'
 
@@ -10,13 +11,13 @@ function message(config: Config, n: Notice): string {
     : `${n.negotiation} closed: ${n.status}.`
 }
 
-export function makeNotify(config: Config, store: Store, fetchFn: typeof fetch = fetch): (n: Notice) => Promise<void> {
+export function makeNotify(config: Config, parties: Parties, store: Store, fetchFn: typeof fetch = fetch): (n: Notice) => Promise<void> {
   return async (n) => {
-    const parties: PartyId[] = n.kind === 'move' ? [n.to] : ['a', 'b']
+    const recipients: PartyId[] = n.kind === 'move' ? [n.to] : ['a', 'b']
     // One post per distinct webhook; the first party using it decides the @mention.
     const targets = new Map<string, string | undefined>()
-    for (const p of parties) {
-      const notify = config.parties[p].notify
+    for (const p of recipients) {
+      const notify = parties.slack(p)
       if (notify && !targets.has(notify.webhookUrl)) targets.set(notify.webhookUrl, notify.mention)
     }
     const party = n.kind === 'move' ? n.to : null

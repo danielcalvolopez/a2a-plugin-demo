@@ -2,6 +2,7 @@
   "parties": {
     "a": {
       "label": "Buyer (Northgate Design)",
+      "role": "buyer",
       "vendor": "Claude",
       "token": "env:PARTY_A_TOKEN",
       "wake": { "kind": "claude-task", "url": "env:A_WAKE_URL", "token": "env:A_WAKE_TOKEN" },
@@ -9,6 +10,7 @@
     },
     "b": {
       "label": "Seller (Brightside Refurb)",
+      "role": "seller",
       "vendor": "Simulated",
       "token": "env:PARTY_B_TOKEN",
       "wake": { "kind": "none" }

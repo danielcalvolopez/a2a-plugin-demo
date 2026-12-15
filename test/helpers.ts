@@ -16,8 +16,8 @@ export const DEFAULT_LIMITS: Limits = {
 export function testConfig(overrides: Overrides = {}): Config {
   return {
     parties: {
-      a: { label: 'Buyer', vendor: 'Claude', token: 'ta', wake: { kind: 'none' } },
-      b: { label: 'Seller', vendor: 'Codex', token: 'tb', wake: { kind: 'none' } },
+      a: { label: 'Buyer', vendor: 'Claude', role: 'buyer', token: 'ta', wake: { kind: 'none' } },
+      b: { label: 'Seller', vendor: 'Codex', role: 'seller', token: 'tb', wake: { kind: 'none' } },
     },
     port: 0,
     adminToken: 'adm',

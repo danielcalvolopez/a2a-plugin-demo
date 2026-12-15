@@ -28,6 +28,9 @@ export function loadConfig(file: string, env: NodeJS.ProcessEnv): Config {
     if (unset(p.notify?.mention)) delete p.notify!.mention
   }
   const raw = resolveEnv(parsed, env) as Pick<Config, 'parties' | 'limits'>
+  for (const [id, p] of Object.entries(raw.parties)) {
+    if (p.role !== 'buyer' && p.role !== 'seller') throw new Error(`Party ${id} needs a role: "buyer" or "seller"`)
+  }
   if (raw.parties.a.token === raw.parties.b.token) throw new Error('Party tokens must be distinct')
   const adminToken = requireEnv(env, 'ADMIN_TOKEN')
   if ([raw.parties.a.token, raw.parties.b.token].includes(adminToken)) {

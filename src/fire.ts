@@ -1,5 +1,5 @@
 import type { Fire, FireResult } from './waker.ts'
-import type { Config } from './types.ts'
+import type { Parties } from './parties.ts'
 
 const TIMEOUT_MS = 15_000
 
@@ -12,9 +12,9 @@ async function failure(res: Response): Promise<FireResult> {
   return { ok: false, status: res.status, error, ...(retryAfterSeconds && { retryAfterSeconds }) }
 }
 
-export function makeFire(config: Config, fetchFn: typeof fetch = fetch): Fire {
+export function makeFire(parties: Parties, fetchFn: typeof fetch = fetch): Fire {
   return async (party, wakeId) => {
-    const wake = config.parties[party].wake
+    const wake = parties.wake(party)
     if (wake.kind === 'none') return { ok: true }
 
     if (wake.kind === 'claude-task') {

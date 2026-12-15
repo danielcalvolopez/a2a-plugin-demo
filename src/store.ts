@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import type { EventType, MarketEvent, MoveType, Negotiation, NegotiationStatus, PartyId, Terms } from './types.ts'
+import type { EventType, MarketEvent, MoveType, Negotiation, NegotiationStatus, PartyId, PartySettings, SlackSettings, Terms } from './types.ts'
 
 export interface MoveRow {
   negotiation: string
@@ -57,6 +57,16 @@ export class Store {
         party TEXT,
         type TEXT NOT NULL,
         detail TEXT
+      );
+      CREATE TABLE IF NOT EXISTS party_settings (
+        party TEXT PRIMARY KEY,
+        wake_url TEXT,
+        wake_token TEXT,
+        slack_webhook TEXT,
+        slack_channel TEXT,
+        slack_team TEXT,
+        slack_approver TEXT,
+        updated_at TEXT NOT NULL
       );
     `)
     // Databases created before terms_hash existed.
@@ -151,8 +161,35 @@ export class Store {
       .run(iso(), negotiation, move)
   }
 
+  partySettings(p: PartyId): PartySettings | undefined {
+    const row = this.db.prepare('SELECT * FROM party_settings WHERE party = ?').get(p) as any
+    if (!row) return undefined
+    return {
+      ...(row.wake_url && { wake: { url: row.wake_url, token: row.wake_token } }),
+      ...(row.slack_webhook && {
+        slack: { webhookUrl: row.slack_webhook, channel: row.slack_channel, teamId: row.slack_team, approver: row.slack_approver },
+      }),
+      updated_at: row.updated_at,
+    }
+  }
+
+  saveWake(p: PartyId, url: string, token: string): void {
+    this.db
+      .prepare(`INSERT INTO party_settings (party, wake_url, wake_token, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT (party) DO UPDATE SET wake_url = excluded.wake_url, wake_token = excluded.wake_token, updated_at = excluded.updated_at`)
+      .run(p, url, token, iso())
+  }
+
+  saveSlack(p: PartyId, s: SlackSettings): void {
+    this.db
+      .prepare(`INSERT INTO party_settings (party, slack_webhook, slack_channel, slack_team, slack_approver, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (party) DO UPDATE SET slack_webhook = excluded.slack_webhook, slack_channel = excluded.slack_channel,
+          slack_team = excluded.slack_team, slack_approver = excluded.slack_approver, updated_at = excluded.updated_at`)
+      .run(p, s.webhookUrl, s.channel, s.teamId, s.approver, iso())
+  }
+
   clear(): void {
-    this.db.exec('DELETE FROM negotiations; DELETE FROM moves; DELETE FROM events;')
+    this.db.exec('DELETE FROM negotiations; DELETE FROM moves; DELETE FROM events; DELETE FROM party_settings;')
   }
 
   close(): void {
