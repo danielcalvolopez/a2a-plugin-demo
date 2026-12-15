@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { call, connect } from './mcpClient.ts'
-import { sellerReply } from './sellerStrategy.ts'
+import { sellerReply, toApprove } from './sellerStrategy.ts'
 import type { PendingMove } from '../src/types.ts'
 
 const delayMs = Number(process.env.SELLER_DELAY_SECONDS ?? 20) * 1000
@@ -13,7 +13,7 @@ console.log(`Simulated seller ready; replies ${delayMs / 1000}s after each move.
 
 for (;;) {
   try {
-    const { moves } = (await call(seller, 'inbox')) as { moves: PendingMove[] }
+    const { moves, negotiations } = (await call(seller, 'inbox')) as { moves: PendingMove[]; negotiations: Parameters<typeof toApprove>[0] }
     for (const m of moves) {
       const reply = sellerReply(m, maxMoves)
       if (reply) {
@@ -24,6 +24,13 @@ for (;;) {
           .catch((err) => console.error(err.message))
       }
       await call(seller, 'ack', { negotiation: m.negotiation, move: m.move })
+    }
+    // Stands in for the seller's human: approves each agreed deal after the same delay.
+    for (const id of toApprove(negotiations, 'b')) {
+      await sleep(delayMs)
+      await call(seller, 'decide_deal', { negotiation: id, decision: 'approve' })
+        .then((r) => console.log(`${id} approved → ${r.status}`))
+        .catch((err) => console.error(err.message))
     }
   } catch (err) {
     console.error('Poll failed:', err instanceof Error ? err.message : err)

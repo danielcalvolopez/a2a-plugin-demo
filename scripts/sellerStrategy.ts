@@ -18,3 +18,11 @@ export function sellerReply(m: PendingMove, maxMoves: number): SellerReply | nul
   const note = ask === FLOOR ? `£${FLOOR} per unit is our floor.` : `List is £520; we can do £${ask} per unit.`
   return { type: 'counter', terms: { ...m.terms, price_per_unit: ask }, note }
 }
+
+// Agreed deals this side still has to approve. The simulated seller approves every deal it agreed.
+export function toApprove(
+  negotiations: Array<{ id: string; status: string; approvals: Partial<Record<'a' | 'b', string>> }>,
+  you: 'a' | 'b',
+): string[] {
+  return negotiations.filter((n) => n.status === 'awaiting_approval' && !n.approvals[you]).map((n) => n.id)
+}
