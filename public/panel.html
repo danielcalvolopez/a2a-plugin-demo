@@ -33,6 +33,12 @@ code{font:12.5px ui-monospace,Menlo,monospace}
 a{color:var(--accent)}
 .empty{color:var(--muted);font-style:italic}
 #err{color:var(--warn)}
+.status{font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;margin-right:8px}
+.status.on{color:var(--ok);font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.on .dot{background:var(--ok);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.on .dot{animation:none}}
 </style>
 </head>
 <body>
@@ -61,12 +67,31 @@ async function control(action, party) {
   refresh()
 }
 
-function renderParties(parties) {
-  document.getElementById('parties').innerHTML = Object.entries(parties).map(([id, p]) => {
+// The marketplace only sees each party's touches, so activity is inferred from the
+// mailbox plus that party's latest touch.
+function activity(id, s) {
+  const other = id === 'a' ? 'b' : 'a'
+  const incoming = s.pending.filter((m) => m.from === other).map((m) => m.sent_at).sort().at(-1)
+  if (!incoming) {
+    return { active: false, text: s.pending.some((m) => m.from === id) ? `waiting for ${s.parties[other].label}` : 'sleeping' }
+  }
+  const touches = s.parties[id].wake === 'none' ? ['inbox_fetched', 'move_sent', 'acked'] : ['wake_sent', 'inbox_fetched', 'move_sent', 'acked']
+  const last = s.events.findLast((e) => e.party === id && touches.includes(e.type) && e.at >= incoming)
+  switch (last?.type) {
+    case 'wake_sent': return { active: true, text: 'waking up' }
+    case 'inbox_fetched': return { active: true, text: 'reading the move, deciding' }
+    case 'move_sent': return { active: true, text: `sent ${last.detail?.split(' ')[1] ?? 'move'}, finishing up` }
+    default: return { active: false, text: 'new move waiting' }
+  }
+}
+
+function renderParties(s) {
+  document.getElementById('parties').innerHTML = Object.entries(s.parties).map(([id, p]) => {
     const age = p.inFlight ? Math.round((Date.now() - p.inFlight.sentAt) / 1000) : null
+    const act = activity(id, s)
     return `<div class="party">
       <div><strong>${esc(p.label)}</strong> <span class="meta">${esc(p.vendor)} · wake: ${esc(p.wake)}</span></div>
-      <div class="flags">${p.paused ? '<span class="bad">wake paused</span>' : ''}${p.stalled ? '<span class="bad">stalled</span>' : ''}</div>
+      <div class="flags"><span class="status${act.active ? ' on' : ''}"><span class="dot" aria-hidden="true"></span>${esc(act.text)}</span>${p.paused ? '<span class="bad">wake paused</span>' : ''}${p.stalled ? '<span class="bad">stalled</span>' : ''}</div>
       <div class="flags" style="grid-column:1/-1">
         <span>in flight: ${p.inFlight ? `<code>${esc(p.inFlight.wakeId)}</code> ${age}s ago` : 'none'}</span>
         <span>attempts: ${p.attempts}</span>
@@ -85,7 +110,7 @@ async function refresh() {
   try {
     const s = await (await fetch(`${base}/state`, { cache: 'no-store' })).json()
     document.getElementById('err').textContent = ''
-    renderParties(s.parties)
+    renderParties(s)
     const label = (p) => esc(s.parties[p]?.label ?? p)
     document.getElementById('negotiations').innerHTML = table(['Id', 'Status', 'Moves', 'Final terms'],
       s.negotiations.map((n) => [`<code>${esc(n.id)}</code>`, esc(n.status), n.moves, esc(terms(n.final_terms))]))
