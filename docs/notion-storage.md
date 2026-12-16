@@ -1,6 +1,6 @@
 # Notion as the context store
 
-Desk research, 2026-12-16, primary sources only (Notion developer docs and help centre, Anthropic docs, the claude.com connector directory). Follows [storage-options.md](storage-options.md). Nothing here was tested by us yet.
+Desk research, 2026-12-16, primary sources only (Notion developer docs and help centre, Anthropic docs, the claude.com connector directory). Follows [storage-options.md](storage-options.md). Test step 1 (smoke test) passed on 2026-12-16; see Results. The rest is untested.
 
 ## Verdict
 
@@ -89,11 +89,11 @@ With one Claude account playing both parties, one Notion grant serves both tasks
 
 | # | Risk or unknown | Status |
 |---|---|---|
-| 1 | The Notion connector works in a repo-free cloud scheduled task fired by API, with no prompt waiting | **Unverified** (proven for Drive only) |
+| 1 | The Notion connector works in a repo-free cloud scheduled task fired by API, with no prompt waiting | **Passed** a single run on 2026-12-16 (smoke test). Repeated runs untested |
 | 2 | claude.ai refreshes Notion's 8-hour access token unattended, and two tasks on one account don't trip Notion's rotated-token revocation | **Unverified**. A revoked grant needs a human to reconnect |
 | 3 | The grant ends within 180 days at most, so a human must reconnect at least that often | Documented (Notion); claude.ai's handling **unverified** |
 | 4 | The agent can reach the whole workspace, and a hostile `note` could steer it to other pages | Documented (full user permissions). Mitigate with a dedicated workspace |
-| 5 | JSON in a code block comes back byte-exact | **Unverified**. The attachment tools are the fallback |
+| 5 | JSON in a code block comes back byte-exact | **Passed** on 2026-12-16: `\n`, escaped quotes, `<b>`, `&amp;`, `£`, `—`, `ü` all unchanged |
 | 6 | The Free block limit ends writes after about 10 to 50 deals, and deleting doesn't help | Limit documented; our per-deal count **unverified**; the "separate enforcement policy" for MCP is undescribed |
 | 7 | A replace that drops a `<page>` tag deletes a subpage | Documented; avoided by the skill rule |
 | 8 | Pages appear in search late (as Drive files did) | **Unverified**; avoided by listing through fetch |
@@ -131,6 +131,18 @@ Same format as [test-run-checklist.md](test-run-checklist.md). One Claude accoun
 - [ ] After the run, note the block usage again and work out blocks per negotiation.
 
 Failure on step 1 or step 4 means "not feasible as-is". Any other failure is a skill fix.
+
+## Results
+
+**2026-12-16, step 1 smoke test: PASS.** The task was a repo-free cloud task with only the Notion connector attached.
+- `notion-search` found the parent page by exact title. Our first run found nothing because the page didn't exist yet; the rerun found it once it had been created.
+- `notion-create-pages` with `parent` and `allow_async: false` ran synchronously.
+- `notion-fetch` returned the JSON code block character for character.
+- `notion-update-page` edited the same `notes` page in place, first with `replace_content` (v1 to v2), then with `update_content` (v2 to v3). The parent still lists one child.
+- Nothing waited, asked for approval or was refused.
+- Note: `<ancestor-path>` in the fetch output was empty, but the `path` field was correct.
+
+Still open: token refresh after 8 hours, two tasks refreshing at once, block usage per deal (steps 2 to 4).
 
 ## Sources
 
